@@ -201,6 +201,33 @@ function spreadLevels(items) {
   }
 }
 
+// A task with no link on a time-axis layout keeps the level of its date but
+// is set beside the linked tasks rather than among them, so it never splits
+// a chain. The loose tasks of a level take turns on the far side and the
+// near side of the linked tasks, each further out than the one before, in
+// the order of looseOrder.
+function placeLooseBesideLevels(items, nodes) {
+  const tied = items.filter((item) => !item.loose);
+  const itemById = new Map(items.map((item) => [item.id, item]));
+  const loose = looseOrder(nodes.filter((node) => itemById.get(node.id).loose)).map((node) => itemById.get(node.id));
+  if (!loose.length) return;
+  const low = tied.length ? Math.min(...tied.map((i) => i.cross - i.crossSize / 2)) : 0;
+  const high = tied.length ? Math.max(...tied.map((i) => i.cross + i.crossSize / 2)) : -CROSS_GAP;
+  const reach = new Map();
+  for (const item of loose) {
+    const ends = reach.get(item.level) ?? { high, low, count: 0 };
+    if (ends.count % 2 === 0) {
+      item.cross = ends.high + CROSS_GAP + item.crossSize / 2;
+      ends.high = item.cross + item.crossSize / 2;
+    } else {
+      item.cross = ends.low - CROSS_GAP - item.crossSize / 2;
+      ends.low = item.cross - item.crossSize / 2;
+    }
+    ends.count++;
+    reach.set(item.level, ends);
+  }
+}
+
 // Time-axis layout. Along the flow direction nodes sit on the levels from
 // assignLevels, each level only as far from the previous one as its nodes
 // need, so the axis stretches and shrinks with the tasks rather than
@@ -212,6 +239,12 @@ function spreadLevels(items) {
 // is empty.
 export function layoutWithTimeAxis(nodes, edges, direction = 'TB') {
   const centers = runDagre(nodes, edges, direction);
+  const linked = new Set();
+  for (const edge of edges) {
+    if (edge.source === edge.target) continue;
+    linked.add(edge.source);
+    linked.add(edge.target);
+  }
   const vertical = direction === 'TB' || direction === 'BT';
   const sign = direction === 'BT' || direction === 'RL' ? -1 : 1;
   const { levelOf, dayOfGroup, levelOfGroup } = assignLevels(nodes, edges);
@@ -225,6 +258,7 @@ export function layoutWithTimeAxis(nodes, edges, direction = 'TB') {
       height,
       level: levelOf(node.id),
       cross: vertical ? center.x : center.y,
+      loose: !linked.has(node.id),
       mainSize: vertical ? height : width,
       crossSize: vertical ? width : height
     };
@@ -238,7 +272,8 @@ export function layoutWithTimeAxis(nodes, edges, direction = 'TB') {
     levelMain[l] = levelMain[l - 1] + (levelSize[l - 1] + levelSize[l]) / 2 + LEVEL_GAP;
   }
 
-  spreadLevels(items);
+  spreadLevels(items.filter((item) => !item.loose));
+  placeLooseBesideLevels(items, nodes);
 
   const positions = items.map((item) => {
     const main = sign * levelMain[item.level];
@@ -351,4 +386,72 @@ export function separateOverlappingLinks(positions, nodes, edges, direction = 'T
   }
 
   return positions.map((p) => ({ ...p, x: pos.get(p.id).x, y: pos.get(p.id).y }));
+}
+
+// Clearance between the graph and the first ring of loose tasks, and between
+// two loose tasks.
+const SCATTER_MARGIN = 60;
+const SCATTER_GAP = 24;
+
+// The order loose tasks are set around the graph in, nearest first: the
+// earliest scheduled, start or due day, then the higher priority, then the
+// name. A day already past comes first, a task with no such day last.
+// `nodes` carry {planDays, priority, name}.
+export function looseOrder(nodes) {
+  const firstDay = (node) => (node.planDays?.length ? Math.min(...node.planDays) : Infinity);
+  return [...nodes].sort((a, b) =>
+    firstDay(a) - firstDay(b)
+    || Number(a.priority ?? 3) - Number(b.priority ?? 3)
+    || String(a.name ?? '').localeCompare(String(b.name ?? ''))
+  );
+}
+
+// Sets tasks that belong to no linked group around the graph in rings, so
+// they neither sit inside a chain nor stretch the graph into one long row.
+// `placed` are the {id, x, y, width, height} of the nodes already laid out
+// (top-left corners), `loose` the {id, width, height} of the nodes to set, in
+// the order they should be taken. Every ring is one cell wide, a cell being
+// the size of the largest loose node, and goes all the way round the box of
+// the ring inside it; within a ring the cells nearest the middle of the graph
+// fill first, so a few loose tasks sit by its long sides rather than in a
+// corner. Returns {id, x, y} top-left corners for the loose nodes.
+export function scatterAround(placed, loose) {
+  if (!loose.length) return [];
+  const boxes = placed.map((p) => ({ ...p, ...sizeOf(p) }));
+  const x0 = boxes.length ? Math.min(...boxes.map((b) => b.x)) : 0;
+  const y0 = boxes.length ? Math.min(...boxes.map((b) => b.y)) : 0;
+  const x1 = boxes.length ? Math.max(...boxes.map((b) => b.x + b.width)) : 0;
+  const y1 = boxes.length ? Math.max(...boxes.map((b) => b.y + b.height)) : 0;
+  const cellW = Math.max(...loose.map((n) => sizeOf(n).width)) + SCATTER_GAP;
+  const cellH = Math.max(...loose.map((n) => sizeOf(n).height)) + SCATTER_GAP;
+  const midX = (x0 + x1) / 2;
+  const midY = (y0 + y1) / 2;
+
+  const cells = [];
+  for (let ring = 0; cells.length < loose.length; ring++) {
+    // Centers of the ring's corner cells.
+    const left = x0 - SCATTER_MARGIN - cellW / 2 - ring * cellW;
+    const right = x1 + SCATTER_MARGIN + cellW / 2 + ring * cellW;
+    const top = y0 - SCATTER_MARGIN - cellH / 2 - ring * cellH;
+    const bottom = y1 + SCATTER_MARGIN + cellH / 2 + ring * cellH;
+    const colGaps = Math.max(1, Math.floor((right - left) / cellW));
+    const rowGaps = Math.max(1, Math.floor((bottom - top) / cellH));
+    const ringCells = [];
+    for (let c = 0; c <= colGaps; c++) {
+      const x = left + ((right - left) * c) / colGaps;
+      ringCells.push({ x, y: top }, { x, y: bottom });
+    }
+    for (let r = 1; r < rowGaps; r++) {
+      const y = top + ((bottom - top) * r) / rowGaps;
+      ringCells.push({ x: left, y }, { x: right, y });
+    }
+    const distance = (cell) => Math.hypot(cell.x - midX, cell.y - midY);
+    ringCells.sort((a, b) => distance(a) - distance(b));
+    cells.push(...ringCells);
+  }
+
+  return loose.map((node, i) => {
+    const { width, height } = sizeOf(node);
+    return { id: node.id, x: Math.round(cells[i].x - width / 2), y: Math.round(cells[i].y - height / 2) };
+  });
 }

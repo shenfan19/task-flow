@@ -121,6 +121,34 @@ function searchFieldsOf(fields) {
   return [fields.id, ...dates].filter(Boolean).join(' ');
 }
 
+// The scheduled, start and due days of a task, each a whole-day number as
+// in taskDay, for the "also show tasks dated within N days" filter.
+const PLAN_DATE_FIELDS = DATE_FIELDS.filter(([field]) => field !== 'doneDate');
+
+function planDays(t, fields) {
+  const days = [];
+  for (const [field, inline] of PLAN_DATE_FIELDS) {
+    const m = t[field];
+    const day = m && typeof m.isValid === 'function' && m.isValid() ? dayFromIso(m.format('YYYY-MM-DD')) : dayFromIso(fields[inline]);
+    if (day !== null) days.push(day);
+  }
+  return days;
+}
+
+// Today as a whole-day number on the same scale as taskDay, from the local
+// calendar date.
+function todayDay() {
+  const now = new Date();
+  return Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000;
+}
+
+// Whether a task is dated within the next `days` days: one of its scheduled,
+// start or due days falls from today to today + days. An unfinished task
+// whose day has already passed counts too, since it is still waiting.
+function datedWithin(task, today, days) {
+  return task.planDays.some((day) => day <= today + days && (day >= today || !task.completed));
+}
+
 function taskDay(t, fields) {
   for (const [field, inline] of DATE_FIELDS) {
     const m = t[field];
@@ -135,6 +163,14 @@ function taskDay(t, fields) {
 // filters and profiles that have keywords but no mode keep excluding. With no
 // keywords the mode changes nothing, and the default is include like the
 // other filters.
+// Before 0.21.0 a single box, Only show tasks with a relation, hid every
+// task with no link; with it off every task showed. Off now means the
+// Other tasks box is ticked, which shows the same tasks.
+const legacyShowOthers = (f) => f.onlyRelated === false;
+
+// How far ahead "also show tasks dated within N days" looks by default.
+const DEFAULT_DATED_WITHIN_DAYS = 7;
+
 const legacyTextMode = (text) => (text ? 'exclude' : 'include');
 
 // The filter settings a profile stores, copied so later edits to the live
@@ -143,7 +179,12 @@ const filterSnapshot = (f) => ({
   directories: [...f.directories],
   directoryMode: f.directoryMode,
   status: { ...f.status },
-  onlyRelated: f.onlyRelated,
+  showRelated: f.showRelated ?? true,
+  showWithId: f.showWithId ?? false,
+  showWithPriority: f.showWithPriority ?? false,
+  showDated: f.showDated ?? false,
+  showOthers: f.showOthers ?? legacyShowOthers(f),
+  datedWithinDays: f.datedWithinDays ?? DEFAULT_DATED_WITHIN_DAYS,
   tags: [...f.tags],
   tagMode: f.tagMode,
   priorities: [...(f.priorities ?? [])],
@@ -234,7 +275,15 @@ export const useTaskStore = defineStore('task', {
           done: true,
           todo: true
         },
-        onlyRelated: true, // hide tasks with no dependsOn link either way; was previously hardcoded on
+        // Which tasks show, see relatedTasks: a task shows when it fits any
+        // ticked box. showOthers takes the tasks that fit none of the boxes
+        // ticked, so with it on every task shows.
+        showRelated: true, // a dependsOn link either way
+        showWithId: false, // an id field
+        showWithPriority: false, // any priority but None
+        showDated: false, // a scheduled, start or due day within datedWithinDays days
+        showOthers: false,
+        datedWithinDays: DEFAULT_DATED_WITHIN_DAYS,
         tags: [],
         tagMode: 'include', // 'include': only tasks with any checked tag; 'exclude': hide tasks with any checked tag
         priorities: [], // checked priorities, as the Tasks plugin's Priority enum strings
@@ -317,18 +366,23 @@ export const useTaskStore = defineStore('task', {
       }
       return ids;
     },
-    // Tasks that pass the "only related" filter; the tag list in the filter
+    // Tasks that pass the Show tasks boxes; the tag list in the filter
     // panel is built from these, so it only offers tags that can show up.
     relatedTasks() {
-      // A task with no dependency link either way is noise on a vault this
-      // size (thousands of tasks); it belongs in a plain to-do list, not a
-      // dependency graph. Toggleable rather than hardcoded, see the
-      // "only related" checkbox in FilterPanel.vue.
-      if (!this.filters.onlyRelated) return this.tasks;
+      // A task with no dependency link either way is mostly noise on a vault
+      // this size (thousands of tasks); it belongs in a plain to-do list, not
+      // a dependency graph, unless it has something worth seeing: an id, a
+      // priority or a date close by. See the Show tasks boxes in
+      // FilterPanel.vue.
+      const { showRelated, showWithId, showWithPriority, showDated, showOthers } = this.filters;
+      const withinDays = Math.max(0, Number(this.filters.datedWithinDays) || 0);
+      const today = todayDay();
       return this.tasks.filter((task) => {
-        const hasOutgoing = task.dependsOn.length > 0;
-        const hasIncoming = task.pluginId && this.referencedPluginIds.has(task.pluginId);
-        return hasOutgoing || hasIncoming;
+        if (showRelated && (task.dependsOn.length > 0 || (task.pluginId && this.referencedPluginIds.has(task.pluginId)))) return true;
+        if (showWithId && task.pluginId) return true;
+        if (showWithPriority && task.priority && task.priority !== NONE_PRIORITY) return true;
+        if (showDated && datedWithin(task, today, withinDays)) return true;
+        return showOthers;
       });
     },
     // The style a field is written in when this plugin adds one to a line.
@@ -516,8 +570,11 @@ export const useTaskStore = defineStore('task', {
           ...this.filters,
           ...data.filters,
           textMode: data.filters.textMode ?? legacyTextMode(data.filters.excludeText),
+          showOthers: data.filters.showOthers ?? legacyShowOthers(data.filters),
           status: { ...this.filters.status, ...data.filters.status }
         };
+        // Replaced by showOthers, see legacyShowOthers.
+        delete this.filters.onlyRelated;
       }
       if (data?.timeAxisInfo) {
         this.timeAxisInfo = data.timeAxisInfo;
@@ -613,6 +670,7 @@ export const useTaskStore = defineStore('task', {
           // come first, then any it missed because of where they sit on the line.
           tags: [...new Set([...(t.tags || []), ...(globalFilter === null ? [] : readLineTags(t.originalMarkdown || '').filter((tag) => tag !== globalFilter))])],
           day: taskDay(t, fields), // whole-day number or null, see taskDay above
+          planDays: planDays(t, fields), // scheduled, start and due days, see planDays above
           position: pos
         };
       });
@@ -933,6 +991,7 @@ export const useTaskStore = defineStore('task', {
         priority: '3',
         tags: [],
         day: null,
+        planDays: [],
         position: { ...position }
       };
       this.tasks.push(task);

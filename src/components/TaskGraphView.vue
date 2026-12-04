@@ -53,7 +53,7 @@
         <EmptyState
           v-if="emptyReason"
           :reason="emptyReason"
-          @show-all="taskStore.filters.onlyRelated = false"
+          @show-all="taskStore.filters.showOthers = true"
           @sample="openSampleNote"
         />
         <LaneBands
@@ -91,7 +91,7 @@ import EmptyState from './EmptyState.vue';
 import ActionBar from './ActionBar.vue';
 import { createSampleNote, takePendingSampleLayout } from '../utils/sampleNote';
 import { TasksPluginAPI } from '../api/TasksPluginAPI';
-import { layoutWithDagre, layoutWithTimeAxis, separateOverlappingLinks } from '../utils/layout';
+import { layoutWithDagre, layoutWithTimeAxis, separateOverlappingLinks, scatterAround, looseOrder } from '../utils/layout';
 import { applyLanes } from '../utils/lanes';
 import LaneBands from './LaneBands.vue';
 import { promptName } from '../utils/promptName';
@@ -784,24 +784,41 @@ const onNodeDragStop = (event) => {
   taskStore.updateTaskPosition(event.node.id, event.node.position.x, event.node.position.y);
 };
 
+// A graph node with what the layouts read from its task. Vue Flow measures
+// each node's actual rendered box after mount; feeding that real
+// width/height in (rather than one fixed size for every node) is what keeps
+// a TB/BT column properly centered regardless of how long each task's text
+// is.
+const layoutNodeOf = (node) => {
+  const graphNode = findNode(node.id);
+  return {
+    ...node,
+    day: node.data.task.day,
+    planDays: node.data.task.planDays,
+    name: node.data.task.name,
+    tags: node.data.task.tags,
+    path: node.data.task.path,
+    priority: node.data.task.priority,
+    width: graphNode?.dimensions?.width,
+    height: graphNode?.dimensions?.height
+  };
+};
+
 const runAutoLayout = () => {
-  // Vue Flow measures each node's actual rendered box after mount; feeding
-  // that real width/height in (rather than one fixed size for every node) is
-  // what keeps a TB/BT column properly centered regardless of how long each
-  // task's text is.
-  const layoutNodes = nodes.value.map((node) => {
-    const graphNode = findNode(node.id);
-    return {
-      ...node,
-      day: node.data.task.day,
-      tags: node.data.task.tags,
-      path: node.data.task.path,
-      priority: node.data.task.priority,
-      width: graphNode?.dimensions?.width,
-      height: graphNode?.dimensions?.height
-    };
-  });
+  const allNodes = nodes.value.map(layoutNodeOf);
   const { layoutDirection, timeAxis, laneBy, laneMode } = taskStore.viewSettings;
+  // A task with no link shown is set around the graph after the rest is
+  // laid out, unless something else gives it a place: its date on the time
+  // axis, or its lane.
+  const linkedIds = new Set();
+  for (const edge of edges.value) {
+    if (edge.source === edge.target) continue;
+    linkedIds.add(edge.source);
+    linkedIds.add(edge.target);
+  }
+  const anchored = (node) => linkedIds.has(node.id) || laneBy !== 'none' || (timeAxis && node.day !== null && node.day !== undefined);
+  const layoutNodes = allNodes.filter(anchored);
+  const looseNodes = allNodes.filter((node) => !anchored(node));
   // With no dated task at all the time axis still lays out and shows a
   // ruler, starting from today; nothing on it is tied to a real date then.
   const timed = timeAxis ? layoutWithTimeAxis(layoutNodes, edges.value, layoutDirection) : null;
@@ -814,10 +831,44 @@ const runAutoLayout = () => {
   const placed = taskStore.viewSettings.separateLinks
     ? separateOverlappingLinks(laned.positions, layoutNodes, edges.value, layoutDirection)
     : laned.positions;
-  placed.forEach(({ id, x, y }) => taskStore.updateTaskPosition(id, x, y));
+  const sizeById = new Map(layoutNodes.map((node) => [node.id, node]));
+  const scattered = scatterAround(
+    placed.map((p) => ({ ...p, width: sizeById.get(p.id)?.width, height: sizeById.get(p.id)?.height })),
+    looseOrder(looseNodes)
+  );
+  [...placed, ...scattered].forEach(({ id, x, y }) => taskStore.updateTaskPosition(id, x, y));
   taskStore.setTimeAxisInfo(timed ? timed.info : null);
   taskStore.setLaneInfo(laned.info);
 };
+
+// A task shown with no saved position, such as one a filter has just let
+// through, would otherwise sit wherever it was first given and land on top
+// of the graph. Once drawn and measured it is set around the nodes that do
+// have a place, the way Layout sets tasks with no link, and keeps that spot.
+const PLACE_NEW_DELAY_MS = 300;
+let placeNewTimer = null;
+
+const placeNewNodes = () => {
+  const visible = nodes.value.map(layoutNodeOf);
+  const fresh = visible.filter((node) => !taskStore.positions[node.id]);
+  if (!fresh.length) return;
+  const placed = visible
+    .filter((node) => taskStore.positions[node.id])
+    .map((node) => ({ ...taskStore.positions[node.id], id: node.id, width: node.width, height: node.height }));
+  scatterAround(placed, looseOrder(fresh)).forEach(({ id, x, y }) => taskStore.updateTaskPosition(id, x, y));
+};
+
+watch(
+  () => nodes.value.some((node) => !taskStore.positions[node.id]),
+  (hasNew) => {
+    if (!hasNew) return;
+    if (placeNewTimer) activeWindow.clearTimeout(placeNewTimer);
+    placeNewTimer = activeWindow.setTimeout(() => {
+      placeNewTimer = null;
+      placeNewNodes();
+    }, PLACE_NEW_DELAY_MS);
+  }
+);
 
 // Layout only arranges the nodes and leaves the zoom alone; fitting the
 // graph in the view is Overview's job. The view keeps its center, unless a
@@ -1045,7 +1096,7 @@ const emptyReason = computed(() => {
   const app = getApp();
   if (!app || !new TasksPluginAPI(app).isTasksPluginAvailable()) return 'no-plugin';
   if (taskStore.tasks.length === 0) return 'no-tasks';
-  if (taskStore.filters.onlyRelated && !taskStore.tasks.some((t) => t.dependsOn.length > 0)) return 'no-links';
+  if (taskStore.filters.showRelated && !taskStore.filters.showOthers && !taskStore.tasks.some((t) => t.dependsOn.length > 0)) return 'no-links';
   return 'filtered';
 });
 
@@ -1121,6 +1172,7 @@ onUnmounted(() => {
   activeWindow.removeEventListener('blur', clearModifiers);
   stopViewCommands();
   stopEscape();
+  if (placeNewTimer) activeWindow.clearTimeout(placeNewTimer);
   void taskStore.flushState();
   const app = getApp();
   if (app && cacheUpdateRef) app.workspace.offref(cacheUpdateRef);

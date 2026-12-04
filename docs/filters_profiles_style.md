@@ -6,10 +6,16 @@
 
 In the **Filters** card, choose which tasks the graph shows. The settings are kept between sessions.
 
-- Only show tasks with a relation: on by default, it hides tasks that have no dependency link. With more than 100 tasks, the first time you turn it off each day asks for a confirmation, because drawing every task can be slow.
+- Show tasks: a task shows when it fits any ticked box.
+  - With a relation: tasks with a dependency link either way. Ticked by default.
+  - With an id: tasks that have an id field.
+  - With a priority: tasks with any priority from Highest to Lowest.
+  - Dated within N days: tasks with a scheduled, start or due date from today to N days ahead, 7 by default. An unfinished task whose date has passed counts too.
+  - All other tasks: the tasks that fit none of the ticked boxes, so with it ticked every task shows. With more than 100 tasks, the first time you tick it each day asks for a confirmation, because drawing every task can be slow.
 - Keywords: separated by commas and matched in the task text and tags, in any case, such as `archived on`. They are also matched in the id and the dates, but not in `[dependsOn:: ]` or the priority, which has its own filter.
 - Tags, priority and folders: tick the ones you want, then choose **Include** to show only those tasks or **Exclude** to hide them.
-- Status: at the end of the panel, with the relation switch.
+- Folders: the **Directory Path** section is folded; click its title to open it. While folded, the title shows Include or Exclude and how many folders are ticked.
+- Status: near the end of the panel, above **Show tasks**.
 
 With **Include** and keywords, a task is shown if its text or tags contain any of them.
 

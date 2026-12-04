@@ -69,7 +69,7 @@ The interface follows Obsidian's language by default, and **Language** at the bo
 
 ## Troubleshooting
 
-A task missing from the graph usually has no dependency link, and **Only show tasks with a relation** hides such tasks by default. Otherwise check the keyword, status, tag, priority and folder filters, and check that the Tasks plugin indexes the line, which requires the Tasks global filter tag if you set one.
+A task missing from the graph usually has no dependency link, and **Show tasks** in Filters shows only tasks with a relation by default; tick other boxes there to show more. Otherwise check the keyword, status, tag, priority and folder filters, and check that the Tasks plugin indexes the line, which requires the Tasks global filter tag if you set one.
 
 Tasks Flowchart reads ids, dependencies and dates in both formats anywhere on the line, so links survive text that archiving plugins append after them. The Tasks plugin only reads fields at the end of a line, and only in the format it is set to, so its own queries see no id, dependencies or dates on such a task, or on a line that mixes the two formats.
 

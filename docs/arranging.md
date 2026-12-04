@@ -10,6 +10,13 @@ The button is the first row of the panel. When the panel is folded, a **Layout**
 
 The direction, the arrow type and the other arranging options are in the **View** card. The steps Layout takes, and which links it can and cannot keep straight, are in [How Layout arranges nodes](layout_stability.md).
 
+## Tasks with no link
+
+A task with no link on the graph, such as one shown by a **Show tasks** box in Filters, is set around the linked tasks in rings instead of in among them. The ring nearest the graph goes to the tasks with the earliest scheduled, start or due date, an overdue one first, then the higher priority. A task that shows up with no saved position is set the same way at once, so it does not land on top of the graph.
+
+- Date axis: a dated task with no link stays on the level of its date, beside the linked tasks, taking turns on either side.
+- Lanes: with lanes on, every task goes to its lane, linked or not.
+
 ## Zoom out
 
 The canvas zooms out to 2% so that a large graph fits on screen. Below 30% the task text and tags are hidden and only each node's size and color remain.

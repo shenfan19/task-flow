@@ -141,9 +141,24 @@
 
     <hr class="ft-sep">
 
-    <!-- Directory Tree Filter -->
+    <!-- Directory Tree Filter: folded by default, since a vault's folders
+         take up most of the panel; the title shows how many are checked. -->
     <div class="mb-3">
-      <label class="form-label text-muted small fw-bold mb-1">{{ t('Directory Path') }}</label>
+      <div
+        class="ft-section-toggle text-muted small fw-bold mb-1"
+        role="button"
+        tabindex="0"
+        :aria-expanded="directoriesOpen"
+        @click="directoriesOpen = !directoriesOpen"
+        @keydown.enter.prevent="directoriesOpen = !directoriesOpen"
+      >
+        <span class="ft-section-caret">{{ directoriesOpen ? '▼' : '▶' }}</span>
+        {{ t('Directory Path') }}
+        <span v-if="taskStore.filters.directories.length" class="fw-normal">
+          · {{ taskStore.filters.directoryMode === 'exclude' ? t('Exclude') : t('Include') }} {{ taskStore.filters.directories.length }}
+        </span>
+      </div>
+      <template v-if="directoriesOpen">
       <div class="d-flex gap-3 mb-1">
         <div class="form-check">
           <input
@@ -174,6 +189,7 @@
           {{ t('No directories found') }}
         </div>
       </div>
+      </template>
     </div>
 
     <hr class="ft-sep">
@@ -198,16 +214,55 @@
 
     <hr class="ft-sep">
 
-    <!-- Only tasks with a dependsOn relation -->
-    <div class="form-check">
-      <input
-        class="form-check-input"
-        type="checkbox"
-        id="onlyRelatedToggle"
-        :checked="taskStore.filters.onlyRelated"
-        @change="onOnlyRelatedChange"
+    <!-- Which tasks show at all: a task shows when it fits any ticked box.
+         Other tasks are those that fit none of the ticked boxes, so ticking
+         it shows every task. -->
+    <div>
+      <label class="form-label text-muted small fw-bold mb-1">{{ t('Show tasks') }}</label>
+      <div class="form-check">
+        <input class="form-check-input" type="checkbox" id="showRelated" v-model="taskStore.filters.showRelated">
+        <label class="form-check-label" for="showRelated">{{ t('with a relation') }}</label>
+      </div>
+      <div class="form-check">
+        <input class="form-check-input" type="checkbox" id="showWithId" v-model="taskStore.filters.showWithId">
+        <label class="form-check-label" for="showWithId">{{ t('with an id') }}</label>
+      </div>
+      <div class="form-check">
+        <input class="form-check-input" type="checkbox" id="showWithPriority" v-model="taskStore.filters.showWithPriority">
+        <label class="form-check-label" for="showWithPriority">{{ t('with a priority') }}</label>
+      </div>
+      <!-- The day count sits inline and is no taller than the text, so this
+           row is as high as the others. -->
+      <div
+        class="form-check ft-dated-row"
+        :title="t('A scheduled, start or due date from today to that many days ahead. An unfinished task whose date has passed counts too.')"
       >
-      <label class="form-check-label" for="onlyRelatedToggle">{{ t('Only show tasks with a relation') }}</label>
+        <input class="form-check-input" type="checkbox" id="showDated" v-model="taskStore.filters.showDated">
+        <label class="form-check-label" for="showDated">{{ t('dated within') }}</label>
+        <input
+          type="number"
+          min="0"
+          step="1"
+          class="ft-days-input"
+          :aria-label="t('Days')"
+          v-model.number="taskStore.filters.datedWithinDays"
+        >
+        <span>{{ t('days') }}</span>
+      </div>
+      <div class="form-check">
+        <input
+          class="form-check-input"
+          type="checkbox"
+          id="showOthers"
+          :checked="taskStore.filters.showOthers"
+          @change="onShowOthersChange"
+        >
+        <label
+          class="form-check-label"
+          for="showOthers"
+          :title="t('Tasks that fit none of the boxes ticked above. With this ticked every task shows.')"
+        >{{ t('all other tasks') }}</label>
+      </div>
     </div>
   </RailCard>
 </template>
@@ -226,6 +281,7 @@ import { t, tp } from '../i18n';
 
 const taskStore = useTaskStore();
 const treeData = ref([]);
+const directoriesOpen = ref(false);
 const checkedTags = computed(() => new Set(taskStore.filters.tags));
 const checkedPriorities = computed(() => new Set(taskStore.filters.priorities));
 
@@ -239,8 +295,8 @@ const priorityCounts = computed(() => {
   return counts;
 });
 
-// Showing tasks with no link draws every task of the vault, which is slow
-// when there are many, so the first untick of the day asks, but only above
+// Showing all other tasks draws every task of the vault, which is slow
+// when there are many, so the first tick of the day asks, but only above
 // this many tasks.
 const UNRELATED_WARN_COUNT = 100;
 const WARNED_KEY = 'task-flow-unrelated-warned';
@@ -261,14 +317,14 @@ const markWarnedToday = () => {
   }
 };
 
-const onOnlyRelatedChange = async (event) => {
+const onShowOthersChange = async (event) => {
   const box = event.target;
   const app = getApp();
-  if (box.checked || !app || taskStore.tasks.length <= UNRELATED_WARN_COUNT || warnedToday()) {
-    taskStore.filters.onlyRelated = box.checked;
+  if (!box.checked || !app || taskStore.tasks.length <= UNRELATED_WARN_COUNT || warnedToday()) {
+    taskStore.filters.showOthers = box.checked;
     return;
   }
-  box.checked = true;
+  box.checked = false;
   const sure = await confirmDialog(app, {
     title: t('Show tasks with no relation'),
     message: t("{count} tasks may render slowly. Show anyway? If you do, you won't be asked again today.", { count: taskStore.tasks.length }),
@@ -276,7 +332,7 @@ const onOnlyRelatedChange = async (event) => {
   });
   if (!sure) return;
   markWarnedToday();
-  taskStore.filters.onlyRelated = false;
+  taskStore.filters.showOthers = true;
 };
 
 // Right-clicking a tag offers to take it off every task of the view, which
@@ -436,6 +492,37 @@ onMounted(() => {
   margin-top: 4px;
   font-size: 0.75rem;
   padding: 0 6px;
+}
+
+.ft-dated-row {
+  white-space: nowrap;
+}
+
+/* Obsidian gives every input a fixed height and padding; these override it
+   so the box is one line of text high. */
+.ft-dated-row input.ft-days-input {
+  display: inline-block;
+  width: 3em;
+  height: 1.4em;
+  min-height: 0;
+  margin: 0 4px;
+  padding: 0 2px;
+  font-size: inherit;
+  line-height: 1.2;
+  text-align: center;
+  vertical-align: baseline;
+  border-radius: 3px;
+}
+
+.ft-section-toggle {
+  cursor: pointer;
+  user-select: none;
+}
+
+.ft-section-caret {
+  display: inline-block;
+  width: 1em;
+  font-size: 0.7rem;
 }
 
 .directory-tree {

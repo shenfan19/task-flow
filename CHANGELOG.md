@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.21.0
+
+### Added
+
+- More choices of which tasks show, under **Show tasks** at the end of the **Filters** card: **with an id**, **with a priority**, and **dated within N days**, 7 by default, for a scheduled, start or due date from today to N days ahead. An unfinished task whose date has passed counts too, and the tooltip of the row says so. A task shows when it fits any ticked box, and each choice is kept in profiles.
+
+### Changed
+
+- **Only show tasks with a relation** becomes two boxes among the **Show tasks** choices: **with a relation**, ticked by default, and **all other tasks**, the tasks that fit none of the ticked boxes. Turning the old box off is now ticking **all other tasks**, and saved settings and profiles are carried over.
+- **Layout** sets tasks with no link in rings around the linked tasks, the soonest due and the higher priority nearest, instead of in one long row beside them. On the date axis a dated one stays on its date's level, beside the linked tasks.
+- A task that shows up with no saved position, such as one a filter has just let through, is set around the graph the same way, instead of at a random spot that could fall on top of other nodes.
+- The **Directory Path** section of the **Filters** card is folded by default, and its title shows Include or Exclude and how many folders are ticked.
+
 ## 0.20.1
 
 ### Fixed
