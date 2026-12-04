@@ -10,7 +10,7 @@ In the **Filters** card, choose which tasks the graph shows. The settings are ke
   - With a relation: tasks with a dependency link either way. Ticked by default.
   - With an id: tasks that have an id field.
   - With a priority: tasks with any priority from Highest to Lowest.
-  - Dated within N days: tasks with a scheduled, start or due date from today to N days ahead, 7 by default. An unfinished task whose date has passed counts too.
+  - Dated within N days: tasks with a scheduled, start or due date from today to N days ahead, 7 by default. An unfinished task whose date has passed counts too. Tasks in daily notes count by the date in the file name once the Tasks setting **Use filename as Scheduled date for undated tasks** is on.
   - All other tasks: the tasks that fit none of the ticked boxes, so with it ticked every task shows. With more than 100 tasks, the first time you tick it each day asks for a confirmation, because drawing every task can be slow.
 - Keywords: separated by commas and matched in the task text and tags, in any case, such as `archived on`. They are also matched in the id and the dates, but not in `[dependsOn:: ]` or the priority, which has its own filter.
 - Tags, priority and folders: tick the ones you want, then choose **Include** to show only those tasks or **Exclude** to hide them.

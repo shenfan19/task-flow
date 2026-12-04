@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Documentation
+
+- The manual notes that **dated within N days** counts tasks in daily notes by the date in the file name when the Tasks setting **Use filename as Scheduled date for undated tasks** is on.
+
 ## 0.21.0
 
 ### Added
