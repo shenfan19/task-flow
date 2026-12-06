@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## 0.21.2
+
+### Changed
+
+- **Layout** spreads the tasks with no link upstream and downstream across the width of the graph before it starts another row, instead of stacking them into a square block that made the drawing taller. Of all the ways to break them into rows it takes the one that keeps the whole drawing's long side shortest, then its area smallest, so the graph fits the view at the largest zoom.
+
 ## 0.21.1
 
 ### Changed

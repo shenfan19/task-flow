@@ -235,21 +235,22 @@ function placeLooseBesideLevels(items, nodes) {
 }
 
 // Lays `items`, each with {mainSize, crossSize}, out in a block of cells all
-// the size of the largest item plus the gaps, with about as many columns as
-// make the block square, filled a row at a time. `slot(i)` gives the center
-// of item i from the block's near corner, `cross` along a row and `main`
-// across the rows.
-function packGrid(items, crossGap, mainGap) {
+// the size of the largest item plus the gaps, filled a row at a time. With no
+// `cols` given, the block takes about as many columns as make it square.
+// `slot(i)` gives the center of item i from the block's near corner, `cross`
+// along a row and `main` across the rows.
+function packGrid(items, crossGap, mainGap, cols) {
   const cellCross = Math.max(...items.map((i) => i.crossSize)) + crossGap;
   const cellMain = Math.max(...items.map((i) => i.mainSize)) + mainGap;
-  const cols = Math.max(1, Math.min(items.length, Math.ceil(Math.sqrt((items.length * cellMain) / cellCross))));
-  const rows = Math.ceil(items.length / cols);
+  const count = cols ?? Math.ceil(Math.sqrt((items.length * cellMain) / cellCross));
+  const n = Math.max(1, Math.min(items.length, count));
+  const rows = Math.ceil(items.length / n);
   return {
-    crossExtent: cols * cellCross - crossGap,
+    crossExtent: n * cellCross - crossGap,
     mainExtent: rows * cellMain - mainGap,
     slot: (i) => ({
-      cross: (i % cols) * cellCross + (cellCross - crossGap) / 2,
-      main: Math.floor(i / cols) * cellMain + (cellMain - mainGap) / 2
+      cross: (i % n) * cellCross + (cellCross - crossGap) / 2,
+      main: Math.floor(i / n) * cellMain + (cellMain - mainGap) / 2
     })
   };
 }
@@ -475,7 +476,6 @@ export function scatterAround(placed, loose, direction = 'TB') {
   const mainHi = boxes.length ? Math.max(...boxes.map((b) => b.main + b.mainSize / 2)) : 0;
   const crossLo = boxes.length ? Math.min(...boxes.map((b) => b.cross - b.crossSize / 2)) : 0;
   const crossHi = boxes.length ? Math.max(...boxes.map((b) => b.cross + b.crossSize / 2)) : 0;
-  const crossMid = (crossLo + crossHi) / 2;
 
   const dated = new Map();
   const prioritized = [];
@@ -496,33 +496,9 @@ export function scatterAround(placed, loose, direction = 'TB') {
     out.push({ id: node.id, x: Math.round(cx - node.width / 2), y: Math.round(cy - node.height / 2) });
   };
 
-  // Upstream: rows run away from the graph, the first row nearest it. The
-  // block is centered across the graph, but kept clear of the side the dated
-  // blocks take.
-  const crossStartOf = (grid) => Math.min(crossMid - grid.crossExtent / 2, crossHi - grid.crossExtent);
-  if (prioritized.length) {
-    prioritized.sort(byPriorityThenName);
-    const grid = packGrid(prioritized, SCATTER_GAP, SCATTER_GAP);
-    const start = crossStartOf(grid);
-    prioritized.forEach((node, i) => {
-      const { main, cross } = grid.slot(i);
-      put(node, mainLo - SCATTER_MARGIN - main, start + cross);
-    });
-  }
-
-  // Downstream, the same way after the end of the flow.
-  if (rest.length) {
-    rest.sort(byPriorityThenName);
-    const grid = packGrid(rest, SCATTER_GAP, SCATTER_GAP);
-    const start = crossStartOf(grid);
-    rest.forEach((node, i) => {
-      const { main, cross } = grid.slot(i);
-      put(node, mainHi + SCATTER_MARGIN + main, start + cross);
-    });
-  }
-
   // Beside: one block per date, the earliest at the start of the flow.
   let cursor = mainLo;
+  let datedCrossHi = crossHi;
   for (const day of [...dated.keys()].sort((a, b) => a - b)) {
     const block = dated.get(day).sort(byPriorityThenName);
     const grid = packGrid(block, SCATTER_GAP, SCATTER_GAP);
@@ -530,8 +506,52 @@ export function scatterAround(placed, loose, direction = 'TB') {
       const { main, cross } = grid.slot(i);
       put(node, cursor + main, crossHi + SCATTER_MARGIN + cross);
     });
+    datedCrossHi = Math.max(datedCrossHi, crossHi + SCATTER_MARGIN + grid.crossExtent);
     cursor += grid.mainExtent + SCATTER_MARGIN;
   }
+  const datedMainHi = dated.size ? cursor - SCATTER_MARGIN : mainHi;
+
+  // Upstream and downstream: rows run away from the graph, the first row
+  // nearest it. The block spreads across the width the drawing already has
+  // before it adds rows, and of all the ways to break it into rows it takes
+  // the one that leaves the whole drawing with the shortest long side, then
+  // the smallest area, so that it fits the view at the largest zoom. A
+  // narrow graph therefore gets a block a little wider than itself rather
+  // than a tall column.
+  const bounds = { mainLo, mainHi: Math.max(mainHi, datedMainHi), crossLo, crossHi: datedCrossHi };
+  const placeEnd = (items, upstream) => {
+    if (!items.length) return;
+    items.sort(byPriorityThenName);
+    // Downstream, the dated blocks may reach past the end of the flow; the
+    // block then keeps to the graph's own width and grows away from them.
+    const blocked = !upstream && datedMainHi > mainHi;
+    const spanHi = blocked ? crossHi : bounds.crossHi;
+    const spanMid = (crossLo + spanHi) / 2;
+    const edge = upstream ? bounds.mainLo - SCATTER_MARGIN : mainHi + SCATTER_MARGIN;
+    let best = null;
+    for (let cols = 1; cols <= items.length; cols++) {
+      const grid = packGrid(items, SCATTER_GAP, SCATTER_GAP, cols);
+      const start = blocked ? Math.min(spanMid - grid.crossExtent / 2, crossHi - grid.crossExtent) : spanMid - grid.crossExtent / 2;
+      const width = Math.max(bounds.crossHi, start + grid.crossExtent) - Math.min(bounds.crossLo, start);
+      const far = upstream ? [edge - grid.mainExtent, bounds.mainHi] : [bounds.mainLo, Math.max(bounds.mainHi, edge + grid.mainExtent)];
+      const height = far[1] - far[0];
+      const score = [Math.max(width, height), width * height];
+      if (!best || score[0] < best.score[0] - 0.5 || (Math.abs(score[0] - best.score[0]) <= 0.5 && score[1] < best.score[1])) {
+        best = { grid, start, score };
+      }
+    }
+    const { grid, start } = best;
+    items.forEach((node, i) => {
+      const { main, cross } = grid.slot(i);
+      put(node, upstream ? edge - main : edge + main, start + cross);
+    });
+    if (upstream) bounds.mainLo = edge - grid.mainExtent;
+    else bounds.mainHi = Math.max(bounds.mainHi, edge + grid.mainExtent);
+    bounds.crossLo = Math.min(bounds.crossLo, start);
+    bounds.crossHi = Math.max(bounds.crossHi, start + grid.crossExtent);
+  };
+  placeEnd(prioritized, true);
+  placeEnd(rest, false);
 
   return out;
 }
