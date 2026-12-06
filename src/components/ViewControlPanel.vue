@@ -46,6 +46,23 @@
       </select>
     </div>
 
+    <!-- How linked tasks are set across the flow once their levels are
+         fixed; see placeAcross in utils/layout.js. -->
+    <div class="ft-interval-row">
+      <label class="ft-click-label" for="crossPlace" :title="t('How tasks are set across the flow')">{{ t('Across') }}</label>
+      <select
+        id="crossPlace"
+        class="dropdown ft-click-select"
+        :value="taskStore.viewSettings.crossPlace"
+        @change="$emit('align-change', { crossPlace: $event.target.value })"
+      >
+        <option value="dagre" :title="t('The layout engine lines each task up with its neighbors; best with no date axis and Align at Start')">Brandes–Köpf</option>
+        <option value="mean" :title="t('Each task drawn to the average place of its linked tasks, so links are short overall')">{{ t('Short links') }}</option>
+        <option value="median" :title="t('Each task drawn to the middle one of its linked tasks, so a chain stays in line')">{{ t('Median') }}</option>
+        <option value="columns" :title="t('The longest chains first, each in one straight column')">{{ t('Chain columns') }}</option>
+      </select>
+    </div>
+
     <!-- Lanes: after the layout above, each task is moved across the flow
          direction into a column (row in LR/RL) by its tag, note or priority;
          see utils/lanes.js. -->

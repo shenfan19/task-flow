@@ -237,34 +237,184 @@ function alignLevels(groups, next, order, levelOfGroup, align) {
 // stacked up from level to level into a slant. Within a level the order given
 // by dagre is kept; the new centers minimise the total squared move under the
 // spacing rule (pool adjacent violators on the gaps removed).
-function spreadLevels(items) {
+function rowsByLevel(items) {
   const byLevel = new Map();
   for (const item of items) {
     if (!byLevel.has(item.level)) byLevel.set(item.level, []);
     byLevel.get(item.level).push(item);
   }
-  for (const row of byLevel.values()) {
-    row.sort((a, b) => a.cross - b.cross);
-    // offset[i]: distance from row[0]'s center to row[i]'s once packed.
-    const offset = [0];
-    for (let i = 1; i < row.length; i++) {
-      offset[i] = offset[i - 1] + (row[i - 1].crossSize + row[i].crossSize) / 2 + CROSS_GAP;
+  return byLevel;
+}
+
+function spreadLevels(items) {
+  for (const row of rowsByLevel(items).values()) spreadRow(row);
+}
+
+function spreadRow(row) {
+  row.sort((a, b) => a.cross - b.cross);
+  // offset[i]: distance from row[0]'s center to row[i]'s once packed.
+  const offset = [0];
+  for (let i = 1; i < row.length; i++) {
+    offset[i] = offset[i - 1] + (row[i - 1].crossSize + row[i].crossSize) / 2 + CROSS_GAP;
+  }
+  // y[i] = cross[i] - offset[i] has to be non-decreasing; pool blocks that are not.
+  const blocks = [];
+  row.forEach((item, i) => {
+    blocks.push({ sum: item.cross - offset[i], count: 1 });
+    while (blocks.length > 1) {
+      const last = blocks[blocks.length - 1];
+      const prev = blocks[blocks.length - 2];
+      if (prev.sum / prev.count <= last.sum / last.count) break;
+      blocks.splice(blocks.length - 2, 2, { sum: prev.sum + last.sum, count: prev.count + last.count });
     }
-    // y[i] = cross[i] - offset[i] has to be non-decreasing; pool blocks that are not.
-    const blocks = [];
-    row.forEach((item, i) => {
-      blocks.push({ sum: item.cross - offset[i], count: 1 });
-      while (blocks.length > 1) {
-        const last = blocks[blocks.length - 1];
-        const prev = blocks[blocks.length - 2];
-        if (prev.sum / prev.count <= last.sum / last.count) break;
-        blocks.splice(blocks.length - 2, 2, { sum: prev.sum + last.sum, count: prev.count + last.count });
+  });
+  let i = 0;
+  for (const block of blocks) {
+    for (let k = 0; k < block.count; k++, i++) row[i].cross = block.sum / block.count + offset[i];
+  }
+}
+
+// How the linked tasks are set across the flow once their levels are fixed.
+// dagre places them for its own ranks, which differ from the levels as soon
+// as the dates or Align move a task, and a task left at dagre's place then
+// reaches far sideways for its links. The other ways place them for the real
+// levels:
+// - 'mean': each task drawn to the average place of the tasks
+//   it links to, level by level, downwards, upwards and both, a few times
+//   over. This makes the sideways part of the links short overall
+//   (barycenter method).
+// - 'median': the same toward the middle one of the tasks it links to, so a
+//   task with one link in and one out stays in line with them and a single
+//   far link does not pull it aside (median method).
+// - 'columns': the longest chain first, then the longest of what is left,
+//   each set in one straight column where the median method put it; columns
+//   whose levels overlap are kept apart and the others may share a place.
+// - 'dagre', the default: dagre's own places, from its balanced alignment of the nodes in
+//   line with their neighbors (Brandes and Köpf), only pushed apart where
+//   they touch. They fit best when the levels are dagre's own ranks: no
+//   date axis and Align at Start.
+// Whatever the way, the linked groups are then set side by side again, see
+// packGroups.
+export const CROSS_PLACES = ['dagre', 'mean', 'median', 'columns'];
+const CROSS_PASSES = 6;
+
+function placeAcross(items, edges, place) {
+  if (!items.length) return;
+  if (place === 'dagre') spreadLevels(items);
+  else pullAcross(items, edges, place);
+  packGroups(items, edges);
+}
+
+// Sets the linked groups side by side across the flow again, in the order
+// their first task comes, each as close to those already set as its own
+// levels allow: on every level it shares with them it keeps the group gap,
+// and where it shares none it lines up with the start of the drawing. The
+// ways above draw a group's tasks together, and without this a small group
+// stays where dagre put it, beside the group's old, wider extent, far from
+// the rest.
+function packGroups(items, edges) {
+  const groups = connectedComponents(items, edges.filter((e) => e.source !== e.target));
+  const edgeOf = new Map();
+  let start = Infinity;
+  for (const group of groups) {
+    const extent = new Map();
+    for (const item of group) {
+      const [lo, hi] = extent.get(item.level) ?? [Infinity, -Infinity];
+      extent.set(item.level, [Math.min(lo, item.cross - item.crossSize / 2), Math.max(hi, item.cross + item.crossSize / 2)]);
+    }
+    const low = Math.min(...[...extent.values()].map(([lo]) => lo));
+    let shift = Number.isFinite(start) ? start - low : 0;
+    for (const [level, [lo]] of extent) {
+      if (edgeOf.has(level)) shift = Math.max(shift, edgeOf.get(level) + COMPONENT_GAP - lo);
+    }
+    for (const item of group) item.cross += shift;
+    for (const [level, [, hi]] of extent) edgeOf.set(level, Math.max(edgeOf.get(level) ?? -Infinity, hi + shift));
+    if (!Number.isFinite(start)) start = low + shift;
+  }
+}
+
+function pullAcross(items, edges, place) {
+  const byId = new Map(items.map((item) => [item.id, item]));
+  const up = new Map(items.map((item) => [item.id, []]));
+  const down = new Map(items.map((item) => [item.id, []]));
+  for (const edge of edges) {
+    const a = byId.get(edge.source);
+    const b = byId.get(edge.target);
+    if (!a || !b || a === b || a.level === b.level) continue;
+    const [hi, lo] = a.level < b.level ? [a, b] : [b, a];
+    down.get(hi.id).push(lo);
+    up.get(lo.id).push(hi);
+  }
+  const middle = (values) => {
+    const sorted = [...values].sort((x, y) => x - y);
+    const m = sorted.length >> 1;
+    return sorted.length % 2 ? sorted[m] : (sorted[m - 1] + sorted[m]) / 2;
+  };
+  const pull = place === 'mean' ? (values) => values.reduce((sum, v) => sum + v, 0) / values.length : middle;
+  const rows = [...rowsByLevel(items).entries()].sort((a, b) => a[0] - b[0]).map(([, row]) => row);
+  const sweep = (row, neighborsOf) => {
+    for (const item of row) {
+      const near = neighborsOf(item);
+      if (near.length) item.cross = pull(near.map((n) => n.cross));
+    }
+    spreadRow(row);
+  };
+  spreadLevels(items);
+  for (let pass = 0; pass < CROSS_PASSES; pass++) {
+    for (const row of rows) sweep(row, (item) => up.get(item.id));
+    for (const row of [...rows].reverse()) sweep(row, (item) => down.get(item.id));
+  }
+  for (const row of rows) sweep(row, (item) => [...up.get(item.id), ...down.get(item.id)]);
+  if (place === 'columns') placeColumns(items, down);
+}
+
+// Splits the linked tasks into chains, longest first, each step going to a
+// later level, and lines every chain up in one column at the median of where
+// its tasks are. Where two columns would touch on a level, that level is
+// spread with the least movement, as everywhere else.
+function placeColumns(items, down) {
+  const free = new Set(items.map((item) => item.id));
+  const chains = [];
+  while (free.size) {
+    const length = new Map();
+    const best = new Map();
+    const lengthOf = (item) => {
+      if (length.has(item.id)) return length.get(item.id);
+      let len = 1;
+      let pick = null;
+      for (const n of down.get(item.id)) {
+        if (!free.has(n.id)) continue;
+        const l = 1 + lengthOf(n);
+        if (l > len || (l === len && pick && n.cross < pick.cross)) {
+          len = l;
+          pick = n;
+        }
       }
-    });
-    let i = 0;
-    for (const block of blocks) {
-      for (let k = 0; k < block.count; k++, i++) row[i].cross = block.sum / block.count + offset[i];
+      length.set(item.id, len);
+      best.set(item.id, pick);
+      return len;
+    };
+    let start = null;
+    for (const item of items) {
+      if (!free.has(item.id)) continue;
+      if (!start || lengthOf(item) > lengthOf(start)) start = item;
     }
+    const chain = [];
+    for (let item = start; item; item = best.get(item.id)) {
+      chain.push(item);
+      free.delete(item.id);
+    }
+    chains.push({ chain });
+  }
+  // Each chain is lined up on its median, then the levels are spread again
+  // with the least movement; a few rounds settle chains that collide.
+  for (let round = 0; round < CROSS_PASSES; round++) {
+    for (const c of chains) {
+      const crosses = c.chain.map((item) => item.cross).sort((x, y) => x - y);
+      const at = crosses[crosses.length >> 1];
+      for (const item of c.chain) item.cross = at;
+    }
+    spreadLevels(items);
   }
 }
 
@@ -326,14 +476,15 @@ function packGrid(items, crossGap, mainGap, cols) {
 // nodes sit on the levels from assignLevels, each level only as far from
 // the previous one as its nodes need, so the date axis stretches and
 // shrinks with the tasks rather than running at a fixed number of pixels
-// per day. `options.dated` false treats every task as undated, and
-// `options.align` is passed on to assignLevels. Across it, dagre's ordering
+// per day. `options.dated` false treats every task as undated,
+// `options.align` is passed on to assignLevels and `options.across` to
+// placeAcross. Across it, dagre's ordering
 // is kept so its crossing reduction still applies, and nodes on the same
 // level are pushed sideways until they clear. Returns the positions plus
 // {direction, anchors}: one {main, day} per dated level, which is what the
 // ruler interpolates its dates between. With no dated node at all, anchors
 // is empty.
-export function layoutWithLevels(nodes, edges, direction = 'TB', { dated = true, align = 'start' } = {}) {
+export function layoutWithLevels(nodes, edges, direction = 'TB', { dated = true, align = 'start', across = 'dagre' } = {}) {
   if (!dated) nodes = nodes.map((node) => ({ ...node, day: null }));
   const centers = runDagre(nodes, edges, direction);
   const linked = new Set();
@@ -361,7 +512,7 @@ export function layoutWithLevels(nodes, edges, direction = 'TB', { dated = true,
     };
   });
 
-  spreadLevels(items.filter((item) => !item.loose));
+  placeAcross(items.filter((item) => !item.loose), edges, across);
   const looseDepth = placeLooseBesideLevels(items, nodes);
 
   const levelCount = Math.max(0, ...items.map((i) => i.level)) + 1;

@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## 0.23.0
+
+### Added
+
+- **Across** in the **View** card, below **Align**, sets how the linked tasks are placed sideways: **Brandes–Köpf**, the default, the layout engine's own places as before; **Short links**, each task drawn to the average place of its linked tasks; **Median**, toward the middle one of them; **Chain columns**, the longest chains each lined up in one column. The last three place the tasks for the levels the dates and **Align** give, so a task does not reach far sideways for its links. It is kept in profiles.
+
+### Changed
+
+- After placing the tasks sideways, **Layout** sets the groups of linked tasks side by side again, each as close to the others as its own levels allow. A short chain on its own now sits next to the main graph instead of far off to one side.
+
 ## 0.22.0
 
 ### Added

@@ -808,7 +808,7 @@ const layoutNodeOf = (node) => {
 
 const runAutoLayout = () => {
   const allNodes = nodes.value.map(layoutNodeOf);
-  const { layoutDirection, timeAxis, laneBy, laneMode, chainAlign } = taskStore.viewSettings;
+  const { layoutDirection, timeAxis, laneBy, laneMode, chainAlign, crossPlace } = taskStore.viewSettings;
   // A task with no link shown is set around the graph after the rest is
   // laid out, unless something else gives it a place: its date on the time
   // axis, or its lane.
@@ -824,7 +824,7 @@ const runAutoLayout = () => {
   // With no dated task at all the time axis still lays out and shows a
   // ruler, starting from today; nothing on it is tied to a real date then.
   // Without it the same layout runs with every task taken as undated.
-  const leveled = layoutWithLevels(layoutNodes, edges.value, layoutDirection, { dated: timeAxis, align: chainAlign });
+  const leveled = layoutWithLevels(layoutNodes, edges.value, layoutDirection, { dated: timeAxis, align: chainAlign, across: crossPlace });
   const timed = timeAxis ? leveled : null;
   const base = leveled.positions;
   // Lanes only move nodes across the flow direction, so the time axis

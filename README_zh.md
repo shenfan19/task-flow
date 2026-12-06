@@ -53,7 +53,7 @@
 - **建立依赖与新建任务**：见 [Links and new tasks](docs/links.md)。
 - **原地编辑**：双击任务改名称、日期、优先级和 tag，见 [Editing tasks](docs/editing.md)。
 - **高亮与聚焦**：见 [Highlight and focus](docs/highlight_focus.md)。
-- **排布**：Layout、Align 对齐、日期轴、Separate links，见 [Arranging the graph](docs/arranging.md) 和 [How Layout arranges nodes](docs/layout_stability.md)。
+- **排布**：Layout、Align 对齐、Across 横向排布、日期轴、Separate links，见 [Arranging the graph](docs/arranging.md) 和 [How Layout arranges nodes](docs/layout_stability.md)。
 - **泳道**：按 tag、笔记或优先级分组，见 [Lanes](docs/lanes.md)。
 - **筛选、预设和样式**：见 [Filters, profiles and style](docs/filters_profiles_style.md)。
 

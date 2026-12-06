@@ -216,7 +216,7 @@ const profileSnapshot = ({ filters, viewSettings: { settingsVersion, ...view }, 
 
 // View settings that move nodes, so switching to a profile that changes one
 // of them runs Layout again.
-const LAYOUT_VIEW_KEYS = ['layoutDirection', 'edgeType', 'timeAxis', 'chainAlign', 'laneBy', 'laneMode', 'separateLinks'];
+const LAYOUT_VIEW_KEYS = ['layoutDirection', 'edgeType', 'timeAxis', 'chainAlign', 'crossPlace', 'laneBy', 'laneMode', 'separateLinks'];
 
 // 0.9.0 had one lane setting, laneMode, with Default for no lanes and the
 // others for lanes by tag. It is now laneBy for what to group by and laneMode
@@ -332,6 +332,7 @@ export const useTaskStore = defineStore('task', {
         separateLinks: false, // the Separate links checkbox; when on, Layout moves a node sitting on or near a longer link between its two ends aside (see separateOverlappingLinks)
         timeAxis: true, // the Date axis checkbox; when on, nodes are ordered along the flow direction by date (see layoutWithLevels)
         chainAlign: 'start', // the Align list: where a shorter chain sits along the flow, 'start', 'end', 'center' or 'stretch' (see assignLevels in utils/layout.js)
+        crossPlace: 'dagre', // the Across list: how linked tasks are set across the flow, 'dagre', 'mean', 'median' or 'columns' (see placeAcross in utils/layout.js)
         laneBy: 'none', // lanes across the flow direction by 'tag', 'file' or 'priority'; 'none' is off, see utils/lanes.js
         laneMode: 'auto' // how the lanes are arranged: auto, alpha, size or soft
       },

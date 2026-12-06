@@ -40,6 +40,21 @@ The same choice applies to the loose ends of a branch inside one group. A short 
 
 On the date axis a dated task keeps the level of its date, and Align moves only the undated tasks and the groups with no date. Changing Align arranges the graph again and keeps the zoom.
 
+## Across
+
+**Across**, below **Align**, sets how the linked tasks are placed sideways once their levels are fixed. The dates and **Align** decide the levels, so a task can end up on a level the layout engine did not plan it for. The other three choices place the tasks for the real levels.
+
+| Across | How | Suits |
+|---|---|---|
+| Brandes–Köpf, the default | the layout engine's own places, each task lined up with its neighbors for the engine's levels, pushed apart only where they touch | no date axis and **Align** at Start, where the engine's levels are the real ones; with dates a task can reach far sideways |
+| Short links | each task drawn to the average place of the tasks it links to, level by level, downwards, upwards and both, a few times over | the shortest sideways links overall and the fewest crossings |
+| Median | the same toward the middle one of the tasks it links to | short links that stay in line: one far link does not pull a task aside |
+| Chain columns | the longest chain first, then the longest of the rest, each lined up in one column, levels spread where columns would touch | chains you read top to bottom as straight lines, at the cost of more slanted branch links |
+
+Whatever the choice, the groups of linked tasks are then set side by side again, each as close to the others as its own levels allow, so a short chain on its own sits next to the main graph instead of far off to one side.
+
+Changing Across arranges the graph again and keeps the zoom.
+
 ## Zoom out
 
 The canvas zooms out to 2% so that a large graph fits on screen. Below 30% the task text and tags are hidden and only each node's size and color remain.
