@@ -203,29 +203,55 @@ function spreadLevels(items) {
 
 // A task with no link on a time-axis layout keeps the level of its date but
 // is set beside the linked tasks rather than among them, so it never splits
-// a chain. The loose tasks of a level take turns on the far side and the
-// near side of the linked tasks, each further out than the one before, in
-// the order of looseOrder.
+// a chain. The loose tasks of one level form a block of rows and columns, as
+// close to square as their sizes allow, on the far side of the linked tasks,
+// instead of one long row; the block reaches along the flow direction around
+// its level, and the level is made deep enough to hold it, so no block runs
+// into another date. Sets each loose item's cross and mainOffset, its
+// distance along the flow from the level's line, and returns the depth each
+// level needs, by level.
 function placeLooseBesideLevels(items, nodes) {
   const tied = items.filter((item) => !item.loose);
   const itemById = new Map(items.map((item) => [item.id, item]));
   const loose = looseOrder(nodes.filter((node) => itemById.get(node.id).loose)).map((node) => itemById.get(node.id));
-  if (!loose.length) return;
-  const low = tied.length ? Math.min(...tied.map((i) => i.cross - i.crossSize / 2)) : 0;
+  const depth = new Map();
+  if (!loose.length) return depth;
   const high = tied.length ? Math.max(...tied.map((i) => i.cross + i.crossSize / 2)) : -CROSS_GAP;
-  const reach = new Map();
+  const byLevel = new Map();
   for (const item of loose) {
-    const ends = reach.get(item.level) ?? { high, low, count: 0 };
-    if (ends.count % 2 === 0) {
-      item.cross = ends.high + CROSS_GAP + item.crossSize / 2;
-      ends.high = item.cross + item.crossSize / 2;
-    } else {
-      item.cross = ends.low - CROSS_GAP - item.crossSize / 2;
-      ends.low = item.cross - item.crossSize / 2;
-    }
-    ends.count++;
-    reach.set(item.level, ends);
+    if (!byLevel.has(item.level)) byLevel.set(item.level, []);
+    byLevel.get(item.level).push(item);
   }
+  for (const [level, block] of byLevel) {
+    const grid = packGrid(block, CROSS_GAP, LEVEL_GAP / 2);
+    block.forEach((item, i) => {
+      const { main, cross } = grid.slot(i);
+      item.cross = high + CROSS_GAP + cross;
+      item.mainOffset = main - grid.mainExtent / 2;
+    });
+    depth.set(level, grid.mainExtent);
+  }
+  return depth;
+}
+
+// Lays `items`, each with {mainSize, crossSize}, out in a block of cells all
+// the size of the largest item plus the gaps, with about as many columns as
+// make the block square, filled a row at a time. `slot(i)` gives the center
+// of item i from the block's near corner, `cross` along a row and `main`
+// across the rows.
+function packGrid(items, crossGap, mainGap) {
+  const cellCross = Math.max(...items.map((i) => i.crossSize)) + crossGap;
+  const cellMain = Math.max(...items.map((i) => i.mainSize)) + mainGap;
+  const cols = Math.max(1, Math.min(items.length, Math.ceil(Math.sqrt((items.length * cellMain) / cellCross))));
+  const rows = Math.ceil(items.length / cols);
+  return {
+    crossExtent: cols * cellCross - crossGap,
+    mainExtent: rows * cellMain - mainGap,
+    slot: (i) => ({
+      cross: (i % cols) * cellCross + (cellCross - crossGap) / 2,
+      main: Math.floor(i / cols) * cellMain + (cellMain - mainGap) / 2
+    })
+  };
 }
 
 // Time-axis layout. Along the flow direction nodes sit on the levels from
@@ -264,19 +290,20 @@ export function layoutWithTimeAxis(nodes, edges, direction = 'TB') {
     };
   });
 
+  spreadLevels(items.filter((item) => !item.loose));
+  const looseDepth = placeLooseBesideLevels(items, nodes);
+
   const levelCount = Math.max(0, ...items.map((i) => i.level)) + 1;
   const levelSize = Array(levelCount).fill(0);
   for (const item of items) levelSize[item.level] = Math.max(levelSize[item.level], item.mainSize);
+  for (const [level, size] of looseDepth) levelSize[level] = Math.max(levelSize[level], size);
   const levelMain = [0];
   for (let l = 1; l < levelCount; l++) {
     levelMain[l] = levelMain[l - 1] + (levelSize[l - 1] + levelSize[l]) / 2 + LEVEL_GAP;
   }
 
-  spreadLevels(items.filter((item) => !item.loose));
-  placeLooseBesideLevels(items, nodes);
-
   const positions = items.map((item) => {
-    const main = sign * levelMain[item.level];
+    const main = sign * (levelMain[item.level] + (item.mainOffset ?? 0));
     const cx = vertical ? item.cross : main;
     const cy = vertical ? main : item.cross;
     return { id: item.id, x: Math.round(cx - item.width / 2), y: Math.round(cy - item.height / 2) };
@@ -393,7 +420,7 @@ export function separateOverlappingLinks(positions, nodes, edges, direction = 'T
 const SCATTER_MARGIN = 60;
 const SCATTER_GAP = 24;
 
-// The order loose tasks are set around the graph in, nearest first: the
+// The order loose tasks of one date-axis level are set in, nearest first: the
 // earliest scheduled, start or due day, then the higher priority, then the
 // name. A day already past comes first, a task with no such day last.
 // `nodes` carry {planDays, priority, name}.
@@ -406,52 +433,105 @@ export function looseOrder(nodes) {
   );
 }
 
-// Sets tasks that belong to no linked group around the graph in rings, so
-// they neither sit inside a chain nor stretch the graph into one long row.
-// `placed` are the {id, x, y, width, height} of the nodes already laid out
-// (top-left corners), `loose` the {id, width, height} of the nodes to set, in
-// the order they should be taken. Every ring is one cell wide, a cell being
-// the size of the largest loose node, and goes all the way round the box of
-// the ring inside it; within a ring the cells nearest the middle of the graph
-// fill first, so a few loose tasks sit by its long sides rather than in a
-// corner. Returns {id, x, y} top-left corners for the loose nodes.
-export function scatterAround(placed, loose) {
-  if (!loose.length) return [];
-  const boxes = placed.map((p) => ({ ...p, ...sizeOf(p) }));
-  const x0 = boxes.length ? Math.min(...boxes.map((b) => b.x)) : 0;
-  const y0 = boxes.length ? Math.min(...boxes.map((b) => b.y)) : 0;
-  const x1 = boxes.length ? Math.max(...boxes.map((b) => b.x + b.width)) : 0;
-  const y1 = boxes.length ? Math.max(...boxes.map((b) => b.y + b.height)) : 0;
-  const cellW = Math.max(...loose.map((n) => sizeOf(n).width)) + SCATTER_GAP;
-  const cellH = Math.max(...loose.map((n) => sizeOf(n).height)) + SCATTER_GAP;
-  const midX = (x0 + x1) / 2;
-  const midY = (y0 + y1) / 2;
+const NONE_PRIORITY = '3';
+const hasPriority = (node) => node.priority !== null && node.priority !== undefined && String(node.priority) !== NONE_PRIORITY;
+const dayOf = (node) => {
+  if (node.day !== null && node.day !== undefined) return node.day;
+  return node.planDays?.length ? Math.min(...node.planDays) : null;
+};
+const byPriorityThenName = (a, b) =>
+  Number(a.priority ?? NONE_PRIORITY) - Number(b.priority ?? NONE_PRIORITY)
+  || String(a.name ?? '').localeCompare(String(b.name ?? ''));
 
-  const cells = [];
-  for (let ring = 0; cells.length < loose.length; ring++) {
-    // Centers of the ring's corner cells.
-    const left = x0 - SCATTER_MARGIN - cellW / 2 - ring * cellW;
-    const right = x1 + SCATTER_MARGIN + cellW / 2 + ring * cellW;
-    const top = y0 - SCATTER_MARGIN - cellH / 2 - ring * cellH;
-    const bottom = y1 + SCATTER_MARGIN + cellH / 2 + ring * cellH;
-    const colGaps = Math.max(1, Math.floor((right - left) / cellW));
-    const rowGaps = Math.max(1, Math.floor((bottom - top) / cellH));
-    const ringCells = [];
-    for (let c = 0; c <= colGaps; c++) {
-      const x = left + ((right - left) * c) / colGaps;
-      ringCells.push({ x, y: top }, { x, y: bottom });
-    }
-    for (let r = 1; r < rowGaps; r++) {
-      const y = top + ((bottom - top) * r) / rowGaps;
-      ringCells.push({ x: left, y }, { x: right, y });
-    }
-    const distance = (cell) => Math.hypot(cell.x - midX, cell.y - midY);
-    ringCells.sort((a, b) => distance(a) - distance(b));
-    cells.push(...ringCells);
+// Sets tasks that belong to no linked group around the graph, each kind on
+// its own side so it reads with the flow:
+// - a task with a date goes beside the graph, with the other tasks of the
+//   same date in a block of rows and columns, close to square, and the
+//   blocks one after another in date order along the flow direction, so a
+//   busy day takes an area of its own rather than one long row;
+// - a task with a priority and no date goes upstream, before the start of
+//   the flow, in one block, the highest priority nearest the graph;
+// - any other, such as a task with only an id, goes downstream, after the
+//   end of the flow.
+// `placed` are the {id, x, y, width, height} of the nodes already laid out
+// (top-left corners), `loose` the {id, width, height, day, planDays,
+// priority, name} of the nodes to set. Returns {id, x, y} top-left corners
+// for the loose nodes.
+export function scatterAround(placed, loose, direction = 'TB') {
+  if (!loose.length) return [];
+  const vertical = direction === 'TB' || direction === 'BT';
+  const sign = direction === 'BT' || direction === 'RL' ? -1 : 1;
+  const toAxes = (node) => {
+    const { width, height } = sizeOf(node);
+    return { ...node, width, height, mainSize: vertical ? height : width, crossSize: vertical ? width : height };
+  };
+  const boxes = placed.map((p) => {
+    const b = toAxes(p);
+    const cx = p.x + b.width / 2;
+    const cy = p.y + b.height / 2;
+    return { ...b, main: sign * (vertical ? cy : cx), cross: vertical ? cx : cy };
+  });
+  const mainLo = boxes.length ? Math.min(...boxes.map((b) => b.main - b.mainSize / 2)) : 0;
+  const mainHi = boxes.length ? Math.max(...boxes.map((b) => b.main + b.mainSize / 2)) : 0;
+  const crossLo = boxes.length ? Math.min(...boxes.map((b) => b.cross - b.crossSize / 2)) : 0;
+  const crossHi = boxes.length ? Math.max(...boxes.map((b) => b.cross + b.crossSize / 2)) : 0;
+  const crossMid = (crossLo + crossHi) / 2;
+
+  const dated = new Map();
+  const prioritized = [];
+  const rest = [];
+  for (const node of loose.map(toAxes)) {
+    const day = dayOf(node);
+    if (day !== null) {
+      if (!dated.has(day)) dated.set(day, []);
+      dated.get(day).push(node);
+    } else if (hasPriority(node)) prioritized.push(node);
+    else rest.push(node);
   }
 
-  return loose.map((node, i) => {
-    const { width, height } = sizeOf(node);
-    return { id: node.id, x: Math.round(cells[i].x - width / 2), y: Math.round(cells[i].y - height / 2) };
-  });
+  const out = [];
+  const put = (node, main, cross) => {
+    const cx = vertical ? cross : sign * main;
+    const cy = vertical ? sign * main : cross;
+    out.push({ id: node.id, x: Math.round(cx - node.width / 2), y: Math.round(cy - node.height / 2) });
+  };
+
+  // Upstream: rows run away from the graph, the first row nearest it. The
+  // block is centered across the graph, but kept clear of the side the dated
+  // blocks take.
+  const crossStartOf = (grid) => Math.min(crossMid - grid.crossExtent / 2, crossHi - grid.crossExtent);
+  if (prioritized.length) {
+    prioritized.sort(byPriorityThenName);
+    const grid = packGrid(prioritized, SCATTER_GAP, SCATTER_GAP);
+    const start = crossStartOf(grid);
+    prioritized.forEach((node, i) => {
+      const { main, cross } = grid.slot(i);
+      put(node, mainLo - SCATTER_MARGIN - main, start + cross);
+    });
+  }
+
+  // Downstream, the same way after the end of the flow.
+  if (rest.length) {
+    rest.sort(byPriorityThenName);
+    const grid = packGrid(rest, SCATTER_GAP, SCATTER_GAP);
+    const start = crossStartOf(grid);
+    rest.forEach((node, i) => {
+      const { main, cross } = grid.slot(i);
+      put(node, mainHi + SCATTER_MARGIN + main, start + cross);
+    });
+  }
+
+  // Beside: one block per date, the earliest at the start of the flow.
+  let cursor = mainLo;
+  for (const day of [...dated.keys()].sort((a, b) => a - b)) {
+    const block = dated.get(day).sort(byPriorityThenName);
+    const grid = packGrid(block, SCATTER_GAP, SCATTER_GAP);
+    block.forEach((node, i) => {
+      const { main, cross } = grid.slot(i);
+      put(node, cursor + main, crossHi + SCATTER_MARGIN + cross);
+    });
+    cursor += grid.mainExtent + SCATTER_MARGIN;
+  }
+
+  return out;
 }

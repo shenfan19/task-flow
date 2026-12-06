@@ -12,9 +12,12 @@ The direction, the arrow type and the other arranging options are in the **View*
 
 ## Tasks with no link
 
-A task with no link on the graph, such as one shown by a **Show tasks** box in Filters, is set around the linked tasks in rings instead of in among them. The ring nearest the graph goes to the tasks with the earliest scheduled, start or due date, an overdue one first, then the higher priority. A task that shows up with no saved position is set the same way at once, so it does not land on top of the graph.
+A task with no link on the graph, such as one shown by a **Show tasks** box in Filters, is set outside the linked tasks instead of in among them, on a side that depends on what it carries. A date comes first, then a priority: a task with both counts as dated. A task that shows up with no saved position is set the same way at once, so it does not land on top of the graph.
 
-- Date axis: a dated task with no link stays on the level of its date, beside the linked tasks, taking turns on either side.
+- Date: a task with a scheduled, start or due date goes beside the graph. The tasks of one date form a block of rows and columns, close to square, so a busy day takes an area of its own instead of one long row. The blocks follow one another in date order along the flow direction and never overlap.
+- Priority: a task with a priority and no date goes upstream, before the start of the flow, the highest priority nearest the graph.
+- Other: a task with neither, such as one with only an id, goes downstream, after the end of the flow.
+- Date axis: a dated task with no link stays at its date, in its date's block beside the linked tasks. The block may reach a little before and after the date's line, and the axis makes room for it so that it does not run into the next date.
 - Lanes: with lanes on, every task goes to its lane, linked or not.
 
 ## Zoom out

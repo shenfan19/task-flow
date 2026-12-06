@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## 0.21.1
+
+### Changed
+
+- **Layout** sets each kind of task with no link on its own side instead of in rings around the graph: a dated one beside the graph, a prioritized one upstream before the start of the flow, any other, such as one with only an id, downstream after its end. A task with both a date and a priority counts as dated. The tasks of one date form a block of rows and columns of their own, close to square, instead of one long row, and the blocks follow in date order without overlapping. On the date axis each date's block stays at its date, and the axis makes room for it.
+
 ### Documentation
 
 - The manual notes that **dated within N days** counts tasks in daily notes by the date in the file name when the Tasks setting **Use filename as Scheduled date for undated tasks** is on.

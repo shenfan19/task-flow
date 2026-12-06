@@ -91,7 +91,7 @@ import EmptyState from './EmptyState.vue';
 import ActionBar from './ActionBar.vue';
 import { createSampleNote, takePendingSampleLayout } from '../utils/sampleNote';
 import { TasksPluginAPI } from '../api/TasksPluginAPI';
-import { layoutWithDagre, layoutWithTimeAxis, separateOverlappingLinks, scatterAround, looseOrder } from '../utils/layout';
+import { layoutWithDagre, layoutWithTimeAxis, separateOverlappingLinks, scatterAround } from '../utils/layout';
 import { applyLanes } from '../utils/lanes';
 import LaneBands from './LaneBands.vue';
 import { promptName } from '../utils/promptName';
@@ -834,7 +834,8 @@ const runAutoLayout = () => {
   const sizeById = new Map(layoutNodes.map((node) => [node.id, node]));
   const scattered = scatterAround(
     placed.map((p) => ({ ...p, width: sizeById.get(p.id)?.width, height: sizeById.get(p.id)?.height })),
-    looseOrder(looseNodes)
+    looseNodes,
+    layoutDirection
   );
   [...placed, ...scattered].forEach(({ id, x, y }) => taskStore.updateTaskPosition(id, x, y));
   taskStore.setTimeAxisInfo(timed ? timed.info : null);
@@ -855,7 +856,7 @@ const placeNewNodes = () => {
   const placed = visible
     .filter((node) => taskStore.positions[node.id])
     .map((node) => ({ ...taskStore.positions[node.id], id: node.id, width: node.width, height: node.height }));
-  scatterAround(placed, looseOrder(fresh)).forEach(({ id, x, y }) => taskStore.updateTaskPosition(id, x, y));
+  scatterAround(placed, fresh, taskStore.viewSettings.layoutDirection).forEach(({ id, x, y }) => taskStore.updateTaskPosition(id, x, y));
 };
 
 watch(
