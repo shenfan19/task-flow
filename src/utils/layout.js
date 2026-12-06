@@ -85,31 +85,35 @@ function runDagre(nodes, edges, direction) {
   return centers;
 }
 
-export function layoutWithDagre(nodes, edges, direction = 'TB') {
-  const centers = runDagre(nodes, edges, direction);
-
-  return nodes.map((node) => {
-    const { x, y } = centers.get(node.id);
-    const { width, height } = sizeOf(node);
-    // dagre positions are node centers; Vue Flow positions are top-left corners
-    return { id: node.id, x: Math.round(x - width / 2), y: Math.round(y - height / 2) };
-  });
-}
-
 // Minimum clearance kept between two nodes that share a level on the time
 // axis, and between one level and the next.
 const CROSS_GAP = 20;
 const LEVEL_GAP = 60;
 
-// Assigns every node a level along the flow direction for the time axis.
-// Dates decide the order only, not the distance: all tasks sharing a date
+// Assigns every node a level along the flow direction. On the date axis,
+// dates decide the order only, not the distance: all tasks sharing a date
 // share one level, and a later date always sits on a later level than an
 // earlier one. Dependencies then push the rest along, so a dependent task
-// lands at least one level past the task it depends on, and undated tasks
-// between two dated ones spread out between them. A dependency that
+// lands at least one level past the task it depends on. A dependency that
 // contradicts the dates, or would loop back through them, is skipped here
-// (it is still drawn, in red, by the view).
-function assignLevels(nodes, edges) {
+// (it is still drawn, in red, by the view). Without the date axis every
+// task is undated and only the links count.
+//
+// `align` decides where a chain shorter than the longest one sits, between
+// groups that are not linked and for the loose ends of a branch inside one:
+// - 'start': every task as early as its links allow, so every chain starts
+//   on the first level.
+// - 'end': every task as late as its links allow, so every chain ends on the
+//   last level.
+// - 'center': links as short as they can be, a branch next to the task it
+//   joins, and a group as a whole in the middle of the levels.
+// - 'stretch': as center inside a group, then the group spread out evenly
+//   so it starts on the first level and ends on the last.
+// A group holding a dated task is tied to the dates, and the whole date
+// chain is one group.
+export const CHAIN_ALIGNS = ['start', 'end', 'center', 'stretch'];
+
+function assignLevels(nodes, edges, align = 'start') {
   const groupOf = new Map();
   const dayOfGroup = new Map();
   for (const node of nodes) {
@@ -152,16 +156,79 @@ function assignLevels(nodes, edges) {
   for (const g of groups) for (const n of next.get(g)) indegree.set(n, indegree.get(n) + 1);
   const levelOfGroup = new Map(groups.map((g) => [g, 0]));
   const queue = groups.filter((g) => indegree.get(g) === 0);
+  const order = [];
   while (queue.length) {
     const g = queue.shift();
+    order.push(g);
     for (const n of next.get(g)) {
       levelOfGroup.set(n, Math.max(levelOfGroup.get(n), levelOfGroup.get(g) + 1));
       indegree.set(n, indegree.get(n) - 1);
       if (indegree.get(n) === 0) queue.push(n);
     }
   }
+  alignLevels(groups, next, order, levelOfGroup, align);
 
   return { levelOf: (id) => levelOfGroup.get(groupOf.get(id)), dayOfGroup, levelOfGroup };
+}
+
+// Moves the levels from assignLevels, which start every chain as early as
+// it can, to the chosen alignment. `order` is the groups in topological
+// order and `next` their successors; `levelOfGroup` is changed in place.
+function alignLevels(groups, next, order, levelOfGroup, align) {
+  if (align === 'start' || !groups.length) return;
+  const last = Math.max(...levelOfGroup.values());
+  const prev = new Map(groups.map((g) => [g, []]));
+  for (const g of groups) for (const n of next.get(g)) prev.get(n).push(g);
+  const reversed = [...order].reverse();
+
+  if (align === 'end') {
+    // As late as the links allow: the longest path down to a sink decides.
+    for (const g of reversed) {
+      const after = [...next.get(g)].map((n) => levelOfGroup.get(n) - 1);
+      levelOfGroup.set(g, after.length ? Math.min(...after) : last);
+    }
+    return;
+  }
+
+  // Center and stretch: a group with more links going out than coming in
+  // moves down next to the earliest task it leads to, so a branch that
+  // joins a longer chain sits just before the join instead of at the top.
+  // Taken from the end backwards, every successor is already in place.
+  for (const g of reversed) {
+    const out = next.get(g).size;
+    if (!out || out <= prev.get(g).length) continue;
+    const hi = Math.min(...[...next.get(g)].map((n) => levelOfGroup.get(n) - 1));
+    if (hi > levelOfGroup.get(g)) levelOfGroup.set(g, hi);
+  }
+
+  // Then each linked group as a whole: centered in the levels, or spread
+  // over all of them.
+  const parent = new Map(groups.map((g) => [g, g]));
+  const find = (g) => {
+    while (parent.get(g) !== g) {
+      parent.set(g, parent.get(parent.get(g)));
+      g = parent.get(g);
+    }
+    return g;
+  };
+  for (const g of groups) for (const n of next.get(g)) parent.set(find(g), find(n));
+  const members = new Map();
+  for (const g of groups) {
+    const root = find(g);
+    if (!members.has(root)) members.set(root, []);
+    members.get(root).push(g);
+  }
+  for (const list of members.values()) {
+    const levels = list.map((g) => levelOfGroup.get(g));
+    const lo = Math.min(...levels);
+    const span = Math.max(...levels) - lo;
+    if (align === 'stretch' && span > 0) {
+      for (const g of list) levelOfGroup.set(g, Math.round(((levelOfGroup.get(g) - lo) * last) / span));
+    } else {
+      const shift = Math.floor((last - span) / 2) - lo;
+      for (const g of list) levelOfGroup.set(g, levelOfGroup.get(g) + shift);
+    }
+  }
 }
 
 // Moves the nodes of each level apart just far enough that none touches
@@ -255,16 +322,19 @@ function packGrid(items, crossGap, mainGap, cols) {
   };
 }
 
-// Time-axis layout. Along the flow direction nodes sit on the levels from
-// assignLevels, each level only as far from the previous one as its nodes
-// need, so the axis stretches and shrinks with the tasks rather than
-// running at a fixed number of pixels per day. Across it, dagre's ordering
+// Layout by levels, with or without the date axis. Along the flow direction
+// nodes sit on the levels from assignLevels, each level only as far from
+// the previous one as its nodes need, so the date axis stretches and
+// shrinks with the tasks rather than running at a fixed number of pixels
+// per day. `options.dated` false treats every task as undated, and
+// `options.align` is passed on to assignLevels. Across it, dagre's ordering
 // is kept so its crossing reduction still applies, and nodes on the same
 // level are pushed sideways until they clear. Returns the positions plus
 // {direction, anchors}: one {main, day} per dated level, which is what the
 // ruler interpolates its dates between. With no dated node at all, anchors
 // is empty.
-export function layoutWithTimeAxis(nodes, edges, direction = 'TB') {
+export function layoutWithLevels(nodes, edges, direction = 'TB', { dated = true, align = 'start' } = {}) {
+  if (!dated) nodes = nodes.map((node) => ({ ...node, day: null }));
   const centers = runDagre(nodes, edges, direction);
   const linked = new Set();
   for (const edge of edges) {
@@ -274,7 +344,7 @@ export function layoutWithTimeAxis(nodes, edges, direction = 'TB') {
   }
   const vertical = direction === 'TB' || direction === 'BT';
   const sign = direction === 'BT' || direction === 'RL' ? -1 : 1;
-  const { levelOf, dayOfGroup, levelOfGroup } = assignLevels(nodes, edges);
+  const { levelOf, dayOfGroup, levelOfGroup } = assignLevels(nodes, edges, align);
 
   const items = nodes.map((node) => {
     const { width, height } = sizeOf(node);

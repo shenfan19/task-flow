@@ -15,6 +15,7 @@
         @direction-change="onLayoutDirectionChange"
         @edge-type-change="onEdgeTypeChange"
         @time-axis-change="onTimeAxisChange"
+        @align-change="onTimeAxisChange"
         @separate-links-change="onTimeAxisChange"
         @lane-change="onLaneChange"
       />
@@ -92,7 +93,7 @@ import EmptyState from './EmptyState.vue';
 import ActionBar from './ActionBar.vue';
 import { createSampleNote, takePendingSampleLayout } from '../utils/sampleNote';
 import { TasksPluginAPI } from '../api/TasksPluginAPI';
-import { layoutWithDagre, layoutWithTimeAxis, separateOverlappingLinks, scatterAround } from '../utils/layout';
+import { layoutWithLevels, separateOverlappingLinks, scatterAround } from '../utils/layout';
 import { applyLanes } from '../utils/lanes';
 import LaneBands from './LaneBands.vue';
 import { promptName } from '../utils/promptName';
@@ -807,7 +808,7 @@ const layoutNodeOf = (node) => {
 
 const runAutoLayout = () => {
   const allNodes = nodes.value.map(layoutNodeOf);
-  const { layoutDirection, timeAxis, laneBy, laneMode } = taskStore.viewSettings;
+  const { layoutDirection, timeAxis, laneBy, laneMode, chainAlign } = taskStore.viewSettings;
   // A task with no link shown is set around the graph after the rest is
   // laid out, unless something else gives it a place: its date on the time
   // axis, or its lane.
@@ -822,8 +823,10 @@ const runAutoLayout = () => {
   const looseNodes = allNodes.filter((node) => !anchored(node));
   // With no dated task at all the time axis still lays out and shows a
   // ruler, starting from today; nothing on it is tied to a real date then.
-  const timed = timeAxis ? layoutWithTimeAxis(layoutNodes, edges.value, layoutDirection) : null;
-  const base = timed ? timed.positions : layoutWithDagre(layoutNodes, edges.value, layoutDirection);
+  // Without it the same layout runs with every task taken as undated.
+  const leveled = layoutWithLevels(layoutNodes, edges.value, layoutDirection, { dated: timeAxis, align: chainAlign });
+  const timed = timeAxis ? leveled : null;
+  const base = leveled.positions;
   // Lanes only move nodes across the flow direction, so the time axis
   // computed above stays valid.
   const laned = applyLanes(base, layoutNodes, edges.value, layoutDirection, laneBy, laneMode);

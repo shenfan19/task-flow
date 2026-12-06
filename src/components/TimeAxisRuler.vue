@@ -25,7 +25,7 @@ import { computed } from 'vue';
 import { t } from '../i18n';
 import { useVueFlow } from '@vue-flow/core';
 
-// {direction, anchors} as produced by layoutWithTimeAxis: anchors are
+// {direction, anchors} as produced by layoutWithLevels: anchors are
 // {main, day} pairs, one per dated level, giving the canvas coordinate along
 // the flow direction where that day sits. The axis is elastic: between two
 // anchors days are spread evenly over whatever distance the layout left

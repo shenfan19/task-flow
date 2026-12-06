@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## 0.22.0
+
+### Added
+
+- **Align** in the **View** card, below **Link**, sets where a chain shorter than the longest sits along the flow: **Start**, every chain from the first level, the default; **End**, every chain to the last level; **Center**, links as short as they can be and each group in the middle; **Stretch**, each group spread from the first level to the last. It also moves the loose branches inside a group, and is kept in profiles.
+
+### Changed
+
+- With the date axis off, **Layout** gives tasks their levels the same way as with it on, every task as early as its links allow under **Start**. A branch that joins a chain further down now starts on the first level, where it used to sit next to the join; **Center** keeps it next to the join.
+
 ## 0.21.4
 
 ### Added

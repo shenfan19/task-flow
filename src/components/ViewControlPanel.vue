@@ -29,6 +29,23 @@
       </select>
     </div>
 
+    <!-- Where a chain shorter than the longest sits along the flow; see
+         assignLevels in utils/layout.js. -->
+    <div class="ft-interval-row">
+      <label class="ft-click-label" for="chainAlign" :title="t('Where a shorter chain sits along the flow')">{{ t('Align') }}</label>
+      <select
+        id="chainAlign"
+        class="dropdown ft-click-select"
+        :value="taskStore.viewSettings.chainAlign"
+        @change="$emit('align-change', { chainAlign: $event.target.value })"
+      >
+        <option value="start" :title="t('Every chain starts on the first level')">{{ t('Start') }}</option>
+        <option value="end" :title="t('Every chain ends on the last level')">{{ t('End') }}</option>
+        <option value="center" :title="t('Links as short as they can be, each chain in the middle')">{{ t('Center') }}</option>
+        <option value="stretch" :title="t('Every chain spread from the first level to the last')">{{ t('Stretch') }}</option>
+      </select>
+    </div>
+
     <!-- Lanes: after the layout above, each task is moved across the flow
          direction into a column (row in LR/RL) by its tag, note or priority;
          see utils/lanes.js. -->
@@ -101,7 +118,7 @@
     <hr class="ft-sep">
 
     <!-- Orders tasks along the flow direction by date (done, else
-         due, else scheduled, else start); see layoutWithTimeAxis in utils/layout.js. -->
+         due, else scheduled, else start); see layoutWithLevels in utils/layout.js. -->
     <div class="form-check">
       <input
         class="form-check-input"
@@ -160,7 +177,7 @@ import { useTaskStore } from '../store';
 import RailCard from './RailCard.vue';
 import { languageChoice, setLanguage, t } from '../i18n';
 
-defineEmits(['direction-change', 'edge-type-change', 'time-axis-change', 'separate-links-change', 'lane-change']);
+defineEmits(['direction-change', 'edge-type-change', 'align-change', 'time-axis-change', 'separate-links-change', 'lane-change']);
 
 const taskStore = useTaskStore();
 

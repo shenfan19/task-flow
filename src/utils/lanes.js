@@ -1,5 +1,5 @@
-// Lanes: a second pass over positions that layoutWithDagre or
-// layoutWithTimeAxis already produced. It only changes the coordinate across
+// Lanes: a second pass over positions that layoutWithLevels already
+// produced. It only changes the coordinate across
 // the flow direction (x in TB/BT, y in LR/RL), so the time axis and every
 // node's level along the flow stay exactly as they were. Each node gets one
 // lane, by its tag, its note or its priority, and lanes become side-by-side

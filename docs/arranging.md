@@ -21,6 +21,25 @@ A task with no link on the graph, such as one shown by a **Show tasks** box in F
 - Date axis: a dated task with no link stays at its date, in its date's block beside the linked tasks. The block may reach a little before and after the date's line, and the axis makes room for it so that it does not run into the next date.
 - Lanes: with lanes on, every task goes to its lane, linked or not.
 
+## Align
+
+**Align** in **View**, below **Link**, sets where a chain shorter than the longest sits along the flow. Take a chain of four tasks and a separate chain of two, top to bottom:
+
+| Align | The chain of two | Suits |
+|---|---|---|
+| Start, the default | levels 1 and 2, beside the start of the long chain | seeing what can begin now |
+| End | levels 3 and 4, beside its end | seeing what finishes last, planning back from a deadline |
+| Center | levels 2 and 3, in the middle | a balanced picture |
+| Stretch | first task on level 1, last on level 4, the tasks between spread evenly | every chain running from the same top to the same bottom |
+
+The same choice applies to the loose ends of a branch inside one group. A short tree that joins a long chain in the middle sits at the join whatever the choice, since the link fixes it there, but its own branches before and after the join move:
+
+- Start: the branch leading into the join begins on the first level, with a long link down to the join.
+- End: the branch leading out of the join ends on the last level.
+- Center and Stretch: links as short as they can be, so both branches stay next to the join.
+
+On the date axis a dated task keeps the level of its date, and Align moves only the undated tasks and the groups with no date. Changing Align arranges the graph again and keeps the zoom.
+
 ## Zoom out
 
 The canvas zooms out to 2% so that a large graph fits on screen. Below 30% the task text and tags are hidden and only each node's size and color remain.
