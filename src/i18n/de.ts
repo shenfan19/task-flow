@@ -9,6 +9,8 @@ const de: Record<string, string> = {
   'Drag to move': 'Zum Verschieben ziehen',
   'Arrange the nodes, then fit the graph in the view': 'Knoten anordnen und das ganze Diagramm in die Ansicht einpassen',
   'Arrange all nodes in the chosen direction, then fit the graph in the view': 'Alle Knoten in der gewählten Richtung anordnen und das ganze Diagramm in die Ansicht einpassen',
+  'Overview': 'Übersicht',
+  'Fit the graph in the view without moving any node': 'Knoten nicht bewegen, nur das ganze Diagramm skalieren und zentrieren',
   'Clear every highlight and the focus': 'Alle Hervorhebungen und den Fokus aufheben',
 
   // Profile

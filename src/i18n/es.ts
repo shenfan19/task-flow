@@ -9,6 +9,8 @@ const es: Record<string, string> = {
   'Drag to move': 'Arrastra para mover',
   'Arrange the nodes, then fit the graph in the view': 'Ordenar los nodos y ajustar todo el grafo a la vista',
   'Arrange all nodes in the chosen direction, then fit the graph in the view': 'Ordenar todos los nodos en la dirección elegida y ajustar todo el grafo a la vista',
+  'Overview': 'Vista general',
+  'Fit the graph in the view without moving any node': 'Sin mover los nodos, escalar y centrar todo el grafo',
   'Clear every highlight and the focus': 'Quitar todos los resaltados y el foco',
 
   // Profile

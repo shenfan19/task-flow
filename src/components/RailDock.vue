@@ -1,8 +1,8 @@
 <template>
   <!-- The one frame around the whole control column. Its header has the fold
        button (a gear when folded, a dash when open) on the left. Folded, the
-       header also carries Layout, the action used most, so it stays one click
-       away; open, Layout is the first row of the body. The header is the
+       header also carries Layout and Overview, the actions used most, so they
+       stay one click away; open, they are the first row of the body. The header is the
        handle to drag it by, and the position and open state are remembered. -->
   <div ref="root" class="ft-left-rail ft-dock" :class="{ 'ft-dock--open': open }" :style="{ left: pos.x + 'px', top: pos.y + 'px' }">
     <div class="ft-dock__head" :title="t('Drag to move')" @pointerdown="startDrag">
@@ -19,6 +19,13 @@
         @pointerdown.stop
         @click="$emit('layout')"
       >{{ t('Layout') }}</button>
+      <button
+        v-if="!open"
+        class="ft-dock__action"
+        :title="t('Fit the graph in the view without moving any node')"
+        @pointerdown.stop
+        @click="$emit('overview')"
+      >{{ t('Overview') }}</button>
     </div>
     <div v-if="open" class="ft-dock__body">
       <slot />
@@ -30,7 +37,7 @@
 import { onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { t } from '../i18n';
 
-defineEmits(['layout']);
+defineEmits(['layout', 'overview']);
 
 const STORAGE_KEY = 'task-flow-dock';
 const MARGIN = 4;

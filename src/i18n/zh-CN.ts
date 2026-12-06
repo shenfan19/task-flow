@@ -9,6 +9,8 @@ const zhCN: Record<string, string> = {
   'Drag to move': '拖动以移动',
   'Arrange the nodes, then fit the graph in the view': '排列节点，并让整张图适配视图',
   'Arrange all nodes in the chosen direction, then fit the graph in the view': '按所选方向排列所有节点，并让整张图适配视图',
+  'Overview': '概览',
+  'Fit the graph in the view without moving any node': '不移动节点，只缩放并居中整张图',
   'Clear every highlight and the focus': '清除所有高亮和聚焦',
 
   // Profile

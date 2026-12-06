@@ -9,6 +9,8 @@ const ko: Record<string, string> = {
   'Drag to move': '끌어서 이동',
   'Arrange the nodes, then fit the graph in the view': '노드를 정렬한 뒤 그래프 전체를 화면에 맞춥니다',
   'Arrange all nodes in the chosen direction, then fit the graph in the view': '선택한 방향으로 모든 노드를 정렬한 뒤 그래프 전체를 화면에 맞춥니다',
+  'Overview': '전체 보기',
+  'Fit the graph in the view without moving any node': '노드는 그대로 두고 그래프 전체를 확대·축소해 가운데에 맞춥니다',
   'Clear every highlight and the focus': '모든 강조와 포커스를 해제합니다',
 
   // Profile

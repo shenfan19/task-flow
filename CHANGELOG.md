@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## 0.21.3
+
+### Added
+
+- An **Overview** button between **Layout** and **Reset**, and beside **Layout** on a folded panel. It zooms and centers the whole graph without moving any node, for after nodes were dragged by hand. It does what the **Overview** command does.
+
 ## 0.21.2
 
 ### Changed

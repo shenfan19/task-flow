@@ -3,9 +3,10 @@
     <!-- Left rail: the Layout and Reset row, then the Profile row, filters,
          view controls and node appearance. Folded, the dock keeps a Layout
          button beside its gear. -->
-    <RailDock @layout="onArrangeClick">
+    <RailDock @layout="onArrangeClick" @overview="onOverviewClick">
       <ActionBar
         @layout="onArrangeClick"
+        @overview="onOverviewClick"
         @reset="resetMarks"
       />
       <ProfileBar @layout="onLayoutClick" />

@@ -10,6 +10,8 @@ const ru: Record<string, string> = {
   'Drag to move': 'Перетащите, чтобы переместить',
   'Arrange the nodes, then fit the graph in the view': 'Расположить узлы и вписать весь граф в область просмотра',
   'Arrange all nodes in the chosen direction, then fit the graph in the view': 'Расположить все узлы в выбранном направлении и вписать весь граф в область просмотра',
+  'Overview': 'Обзор',
+  'Fit the graph in the view without moving any node': 'Не двигая узлы, масштабировать и центрировать весь граф',
   'Clear every highlight and the focus': 'Снять все выделения и фокус',
 
   // Profile

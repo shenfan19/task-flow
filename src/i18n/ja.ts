@@ -9,6 +9,8 @@ const ja: Record<string, string> = {
   'Drag to move': 'ドラッグで移動',
   'Arrange the nodes, then fit the graph in the view': 'ノードを整列し、グラフ全体を表示に合わせる',
   'Arrange all nodes in the chosen direction, then fit the graph in the view': '選んだ方向にすべてのノードを整列し、グラフ全体を表示に合わせる',
+  'Overview': '全体表示',
+  'Fit the graph in the view without moving any node': 'ノードは動かさず、グラフ全体を拡大縮小して中央に表示',
   'Clear every highlight and the focus': 'すべてのハイライトとフォーカスを解除',
 
   // Profile

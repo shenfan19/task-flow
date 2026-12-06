@@ -9,6 +9,8 @@ const zhTW: Record<string, string> = {
   'Drag to move': '拖曳以移動',
   'Arrange the nodes, then fit the graph in the view': '排列節點，並讓整張圖適應檢視範圍',
   'Arrange all nodes in the chosen direction, then fit the graph in the view': '依所選方向排列所有節點，並讓整張圖適應檢視範圍',
+  'Overview': '概覽',
+  'Fit the graph in the view without moving any node': '不移動節點，只縮放並置中整張圖',
   'Clear every highlight and the focus': '清除所有醒目標示和聚焦',
 
   // Profile
