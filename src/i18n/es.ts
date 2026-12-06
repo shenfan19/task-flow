@@ -76,6 +76,8 @@ const es: Record<string, string> = {
   'Rich text': 'Texto enriquecido',
   'Show link counts': 'Mostrar número de enlaces',
   'Show tags': 'Mostrar etiquetas',
+  'Show id': 'Mostrar id',
+  'Task id': 'Id de la tarea',
   'Highest': 'Máxima',
   'High': 'Alta',
   'Medium': 'Media',

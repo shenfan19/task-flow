@@ -41,13 +41,17 @@
          MarkdownRenderer call below never runs at all, not just hidden. -->
     <div v-if="taskStore.appearance.richText" ref="richTextEl" class="task-flow-node__label"></div>
     <div v-else class="task-flow-node__label">{{ data.task.name }}</div>
-    <div v-if="taskStore.appearance.showTags && data.task.tags.length" class="task-flow-node__tags">
+    <!-- The task's id, from Show id in Style, ahead of its tag chips. -->
+    <div v-if="showIdChip || showTagChips" class="task-flow-node__tags">
+      <span v-if="showIdChip" class="ft-id" :title="t('Task id')">id: {{ data.task.pluginId }}</span>
+      <template v-if="showTagChips">
       <span
         v-for="tag in data.task.tags"
         :key="tag"
         class="ft-tag"
         :style="{ '--ft-tag-hue': taskStore.tagHues.get(tag) ?? 0 }"
       >{{ tag.replace(/^#/, '') }}</span>
+      </template>
     </div>
   </div>
 </template>
@@ -84,6 +88,9 @@ const TIER_KEYS = {
   low: { size: 'lowFontSize', bg: 'lowBg' },
   lowest: { size: 'lowestFontSize', bg: 'lowestBg' }
 };
+
+const showIdChip = computed(() => taskStore.appearance.showId && Boolean(props.data.task.pluginId));
+const showTagChips = computed(() => taskStore.appearance.showTags && props.data.task.tags.length > 0);
 
 // Links of this task, filtered out or not, see linkCounts in the store.
 const counts = computed(() => taskStore.linkCounts.get(props.data.task.id) ?? { up: 0, down: 0 });
@@ -216,6 +223,20 @@ watch(
   background: hsl(var(--ft-tag-hue) 75% 91%);
   color: hsl(var(--ft-tag-hue) 55% 30%);
   border: 1px solid hsl(var(--ft-tag-hue) 55% 80%);
+}
+
+/* The id chip: plain and muted, in the monospace font, so it reads as a key
+   rather than a tag. */
+.ft-id {
+  display: inline-block;
+  padding: 0 5px;
+  border: 1px solid var(--background-modifier-border, #d0d4da);
+  border-radius: 4px;
+  font-family: var(--font-monospace, monospace);
+  font-size: 0.75em;
+  line-height: 1.5;
+  white-space: nowrap;
+  color: var(--text-muted, #666);
 }
 
 :global(.theme-dark .ft-tag) {

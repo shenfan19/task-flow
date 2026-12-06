@@ -76,6 +76,8 @@ const de: Record<string, string> = {
   'Rich text': 'Formatierter Text',
   'Show link counts': 'Anzahl der Verbindungen zeigen',
   'Show tags': 'Tags zeigen',
+  'Show id': 'ID anzeigen',
+  'Task id': 'Aufgaben-ID',
   'Highest': 'Höchste',
   'High': 'Hoch',
   'Medium': 'Mittel',

@@ -76,6 +76,8 @@ const zhCN: Record<string, string> = {
   'Rich text': '富文本',
   'Show link counts': '显示连线数',
   'Show tags': '显示标签',
+  'Show id': '显示 id',
+  'Task id': '任务 id',
   'Highest': '最高',
   'High': '高',
   'Medium': '中',

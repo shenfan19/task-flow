@@ -77,6 +77,8 @@ const ru: Record<string, string> = {
   'Rich text': 'Форматированный текст',
   'Show link counts': 'Показывать число связей',
   'Show tags': 'Показывать теги',
+  'Show id': 'Показывать id',
+  'Task id': 'Id задачи',
   'Highest': 'Наивысший',
   'High': 'Высокий',
   'Medium': 'Средний',

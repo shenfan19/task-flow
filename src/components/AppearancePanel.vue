@@ -101,6 +101,16 @@
       >
       <label class="form-check-label" for="showTagsToggle">{{ t('Show tags') }}</label>
     </div>
+    <div class="form-check">
+      <input
+        class="form-check-input"
+        type="checkbox"
+        id="showIdToggle"
+        :checked="taskStore.appearance.showId"
+        @change="taskStore.updateAppearance({ showId: $event.target.checked })"
+      >
+      <label class="form-check-label" for="showIdToggle">{{ t('Show id') }}</label>
+    </div>
   </RailCard>
 </template>
 

@@ -76,6 +76,8 @@ const ko: Record<string, string> = {
   'Rich text': '서식 있는 텍스트',
   'Show link counts': '링크 수 표시',
   'Show tags': '태그 표시',
+  'Show id': 'id 표시',
+  'Task id': '작업 id',
   'Highest': '가장 높음',
   'High': '높음',
   'Medium': '보통',

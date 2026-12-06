@@ -76,6 +76,8 @@ const zhTW: Record<string, string> = {
   'Rich text': '格式化文字',
   'Show link counts': '顯示連線數',
   'Show tags': '顯示標籤',
+  'Show id': '顯示 id',
+  'Task id': '任務 id',
   'Highest': '最高',
   'High': '高',
   'Medium': '中',

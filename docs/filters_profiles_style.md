@@ -35,9 +35,10 @@ Switching to a profile with another layout direction, link type, date axis or la
 In the **Style** card, you can set:
 
 - Colors: the border, highlight and text colors.
-- Nodes: the font size and background of every node, and a font size and background of their own for the tasks of each priority from Highest to Lowest.
+- Nodes: the font size and background of every node, and a font size and background of their own for the tasks of each priority from Highest to Lowest. A new install starts with sizes 24, 20, 16, 12 and 8 from Highest to Lowest, red backgrounds for the high priorities, yellow for Medium and green for the low ones, and 12 on white for a task with no priority. A style you have already saved keeps its own values.
 - Links: drag **Line width** and **Arrow size** to size them.
 - Text: render task text as Markdown, and show tags as chips with automatic colors.
+- Id: turn on **Show id** to show a task's id field as a small chip under its text, before the tags. It is off by default.
 - Task format: choose Tasks emoji or Dataview for the fields this plugin adds to a task line, which are the id and dependencies when you link tasks, the new task when you drag onto empty canvas, a changed id and a priority on a line that has none. A field already on a line keeps its own style. The setting describes your notes, so every profile shares it. Until you choose, it follows the format the Tasks plugin is set to.
 - Link counts: turn on **Show link counts**. Each node then shows `depend N`, the number of tasks it depends on, where its arrows come in, and `next N`, the number of tasks that depend on it, where they go out. Every link is counted, whether or not the filters show the task at its other end. It is off by default.
 

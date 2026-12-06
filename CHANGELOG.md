@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## 0.21.4
+
+### Added
+
+- **Show id** in the **Style** card shows a task's id field as a small chip under its text, before the tags. It is off by default and kept in profiles.
+
+### Changed
+
+- The default style tells the priorities apart more: font sizes 24, 20, 16, 12 and 8 from Highest to Lowest, red backgrounds for Highest and High, yellow for Medium and green for Low and Lowest. Only a new install starts with it; a style already saved, and every profile, keeps the values it has.
+
 ## 0.21.3
 
 ### Added

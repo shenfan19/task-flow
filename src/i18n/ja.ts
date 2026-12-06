@@ -76,6 +76,8 @@ const ja: Record<string, string> = {
   'Rich text': 'リッチテキスト',
   'Show link counts': 'リンク数を表示',
   'Show tags': 'タグを表示',
+  'Show id': 'id を表示',
+  'Task id': 'タスク id',
   'Highest': '最高',
   'High': '高',
   'Medium': '中',

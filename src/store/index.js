@@ -299,22 +299,27 @@ export const useTaskStore = defineStore('task', {
         nodeText: '#212529',
         fontSize: 12,
         // Font size and background of each priority level; the no-priority
-        // row uses fontSize and nodeBg above (see TaskFlowNode.vue).
-        highestFontSize: 16,
-        highestBg: '#ffe0cc',
-        highFontSize: 15,
-        highBg: '#fff1e0',
-        mediumFontSize: 13,
-        mediumBg: '#fdf8e1',
-        lowFontSize: 11,
-        lowBg: '#eef0f3',
-        lowestFontSize: 10,
-        lowestBg: '#e2e5e9',
+        // row uses fontSize and nodeBg above (see TaskFlowNode.vue). Red for
+        // the high levels, yellow for medium, green for the low ones, and
+        // 4px between one size and the next, so the levels tell apart at a
+        // glance. These are only the defaults of a new install: a saved
+        // style keeps every value it has.
+        highestFontSize: 24,
+        highestBg: '#ffb3b3',
+        highFontSize: 20,
+        highBg: '#ffd9d0',
+        mediumFontSize: 16,
+        mediumBg: '#fff0a8',
+        lowFontSize: 12,
+        lowBg: '#d6f0cc',
+        lowestFontSize: 8,
+        lowestBg: '#b5e0a8',
         highlightColor: '#f59e0b', // glow around a highlighted node or link
         edgeWidth: 1, // link line width in px, Vue Flow's own default
         arrowSize: 12.5, // arrowhead width in px on screen, whatever the line width
         richText: true, // task text rendered as Markdown; off skips the MarkdownRenderer call entirely
         showTags: true, // colored tag chips under each node's text
+        showId: false, // the task's id field as a chip under the text, before the tags
         showLinkCounts: false // two small numbers on each node: its upstream and downstream links
       },
       viewSettings: {
