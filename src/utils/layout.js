@@ -143,12 +143,20 @@ function assignLevels(nodes, edges, align = 'start') {
   const datedGroups = [...dayOfGroup.keys()].sort((a, b) => dayOfGroup.get(a) - dayOfGroup.get(b));
   for (let i = 1; i < datedGroups.length; i++) next.get(datedGroups[i - 1]).add(datedGroups[i]);
 
+  // Which of the links in `next` stand for a dependency; the others only
+  // keep the dates in order.
+  const depends = new Set();
   for (const edge of edges) {
     const a = groupOf.get(edge.source);
     const b = groupOf.get(edge.target);
-    if (!a || !b || a === b || next.get(a).has(b)) continue;
+    if (!a || !b || a === b) continue;
+    if (next.get(a).has(b)) {
+      depends.add(`${a}\u0000${b}`);
+      continue;
+    }
     if (reaches(b, a)) continue;
     next.get(a).add(b);
+    depends.add(`${a}\u0000${b}`);
   }
 
   // Longest path from the sources, so every constraint above holds.
@@ -166,43 +174,29 @@ function assignLevels(nodes, edges, align = 'start') {
       if (indegree.get(n) === 0) queue.push(n);
     }
   }
-  alignLevels(groups, next, order, levelOfGroup, align);
+  alignLevels(groups, next, depends, order, levelOfGroup, align);
 
   return { levelOf: (id) => levelOfGroup.get(groupOf.get(id)), dayOfGroup, levelOfGroup };
 }
 
 // Moves the levels from assignLevels, which start every chain as early as
 // it can, to the chosen alignment. `order` is the groups in topological
-// order and `next` their successors; `levelOfGroup` is changed in place.
-function alignLevels(groups, next, order, levelOfGroup, align) {
+// order, `next` their successors and `depends` the links among them that
+// stand for a dependency; `levelOfGroup` is changed in place.
+function alignLevels(groups, next, depends, order, levelOfGroup, align) {
   if (align === 'start' || !groups.length) return;
   const last = Math.max(...levelOfGroup.values());
-  const prev = new Map(groups.map((g) => [g, []]));
-  for (const g of groups) for (const n of next.get(g)) prev.get(n).push(g);
-  const reversed = [...order].reverse();
 
   if (align === 'end') {
     // As late as the links allow: the longest path down to a sink decides.
-    for (const g of reversed) {
+    for (const g of [...order].reverse()) {
       const after = [...next.get(g)].map((n) => levelOfGroup.get(n) - 1);
       levelOfGroup.set(g, after.length ? Math.min(...after) : last);
     }
     return;
   }
 
-  // Center and stretch: a group with more links going out than coming in
-  // moves down next to the earliest task it leads to, so a branch that
-  // joins a longer chain sits just before the join instead of at the top.
-  // Taken from the end backwards, every successor is already in place.
-  for (const g of reversed) {
-    const out = next.get(g).size;
-    if (!out || out <= prev.get(g).length) continue;
-    const hi = Math.min(...[...next.get(g)].map((n) => levelOfGroup.get(n) - 1));
-    if (hi > levelOfGroup.get(g)) levelOfGroup.set(g, hi);
-  }
-
-  // Then each linked group as a whole: centered in the levels, or spread
-  // over all of them.
+  // Center and stretch, one linked group at a time.
   const parent = new Map(groups.map((g) => [g, g]));
   const find = (g) => {
     while (parent.get(g) !== g) {
@@ -218,17 +212,56 @@ function alignLevels(groups, next, order, levelOfGroup, align) {
     if (!members.has(root)) members.set(root, []);
     members.get(root).push(g);
   }
-  for (const list of members.values()) {
+  const lists = [...members.values()];
+
+  // First the links as short as they can be in total, by the network simplex
+  // ranking dagre uses: a branch before a join moves down to it as a whole,
+  // a chain of two or a task with two parents included, while every task
+  // stays past the ones it depends on and the dates keep their order. Only
+  // dependencies count toward the length; the links that keep the dates in
+  // order are constraints with no weight.
+  for (const list of lists) {
+    if (list.length > 1) for (const [g, rank] of shortestRanks(list, next, depends)) levelOfGroup.set(g, rank);
+  }
+
+  // Then each linked group as a whole: centered in the levels, or spread
+  // over all of them.
+  const spans = lists.map((list) => {
     const levels = list.map((g) => levelOfGroup.get(g));
-    const lo = Math.min(...levels);
-    const span = Math.max(...levels) - lo;
+    return { list, lo: Math.min(...levels), span: Math.max(...levels) - Math.min(...levels) };
+  });
+  const height = Math.max(last, ...spans.map((s) => s.span));
+  for (const { list, lo, span } of spans) {
     if (align === 'stretch' && span > 0) {
-      for (const g of list) levelOfGroup.set(g, Math.round(((levelOfGroup.get(g) - lo) * last) / span));
+      for (const g of list) levelOfGroup.set(g, Math.round(((levelOfGroup.get(g) - lo) * height) / span));
     } else {
-      const shift = Math.floor((last - span) / 2) - lo;
+      const shift = Math.floor((height - span) / 2) - lo;
       for (const g of list) levelOfGroup.set(g, levelOfGroup.get(g) + shift);
     }
   }
+}
+
+// Ranks for one linked group of level groups that make the dependency links
+// as short as possible in total, each link at least one rank long. dagre is
+// run on the groups alone, all of one size, so a node's place along the flow
+// gives its rank back exactly. Returns a Map of group -> rank from 0.
+const RANK_PROBE = 10;
+function shortestRanks(list, next, depends) {
+  const g = new dagre.graphlib.Graph();
+  g.setDefaultEdgeLabel(() => ({}));
+  g.setGraph({ rankdir: 'TB', ranker: 'network-simplex', nodesep: RANK_PROBE, ranksep: RANK_PROBE });
+  const inList = new Set(list);
+  for (const id of list) g.setNode(id, { width: RANK_PROBE, height: RANK_PROBE });
+  for (const a of list) {
+    for (const b of next.get(a)) {
+      if (!inList.has(b)) continue;
+      g.setEdge(a, b, { minlen: 1, weight: depends.has(`${a}\u0000${b}`) ? 1 : 0 });
+    }
+  }
+  dagre.layout(g);
+  const raw = new Map(list.map((id) => [id, Math.round((g.node(id).y - RANK_PROBE / 2) / (2 * RANK_PROBE))]));
+  const low = Math.min(...raw.values());
+  return new Map([...raw].map(([id, r]) => [id, r - low]));
 }
 
 // Moves the nodes of each level apart just far enough that none touches

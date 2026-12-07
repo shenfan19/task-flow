@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## 0.23.1
+
+### Fixed
+
+- **Align** at **Center** or **Stretch** now moves a whole branch down to where it joins a longer chain, so its links stay short. A branch of two tasks in a row, or a task with two tasks before it, used to stay at the top with one long link down to the join.
+
 ## 0.23.0
 
 ### Added
